@@ -78,6 +78,10 @@ class RepositoryTests(unittest.TestCase):
         self.assertTrue(any(r.get('BlueprintName') == 'HeartSync' for r in references))
         tests = scheme.findall('.//TestableReference/BuildableReference')
         self.assertEqual([r.get('BlueprintName') for r in tests], ['HeartSyncTests', 'HeartSyncUITests'])
+        self.assertTrue(all(t.get('skipped') == 'NO' for t in scheme.findall('.//TestableReference')))
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        for filtered_flag in ['-only-testing', '-skip-testing']:
+            self.assertNotIn(filtered_flag, workflow, 'The normal CI gate must run every configured native case')
 
 
 if __name__ == '__main__':

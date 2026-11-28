@@ -37,7 +37,6 @@ jobs:
           -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
           -derivedDataPath .deriveddata -resultBundlePath TestResults.xcresult
           -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
-          -only-testing:HeartSyncUITests/HeartSyncFlowUITests/testNativeBackupFileSaveReopenReviewAndExplicitRestore
       - name: Export simulator screenshots
         if: always()
         run: |
