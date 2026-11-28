@@ -443,7 +443,7 @@ struct SettingsView: View {
             .background(HeartSyncTheme.background.ignoresSafeArea())
             .navigationTitle("Profile")
             .fileExporter(isPresented: $showBackupExporter, document: backupDocument,
-                          contentType: .json, defaultFilename: "HeartSync-backup") { result in
+                          contentType: .json, defaultFilename: backupExportFilename) { result in
                 switch result {
                 case .success:
                     if let document = backupDocument, store.completeBackupFileExport(document) {
@@ -544,6 +544,17 @@ struct SettingsView: View {
                 saveMessage = ""
             }
         }
+    }
+
+    private var backupExportFilename: String {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing"),
+           let token = ProcessInfo.processInfo.environment["HEARTSYNC_UI_BACKUP_FIXTURE_ID"],
+           let identifier = UUID(uuidString: token) {
+            return "HeartSync-QA-export-" + identifier.uuidString
+        }
+        #endif
+        return "HeartSync-backup"
     }
 
     private func loadBackupFile(_ url: URL) {

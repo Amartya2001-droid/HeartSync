@@ -67,6 +67,11 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(copy['status'], 'candidate-not-submitted')
         self.assertIsNone(copy['distribution_url'])
 
+    def test_local_backup_documents_are_available_to_files(self):
+        info = plistlib.loads((ROOT / 'HeartSync/Supporting/Info.plist').read_bytes())
+        self.assertIs(info['UIFileSharingEnabled'], True)
+        self.assertIs(info['LSSupportsOpeningDocumentsInPlace'], True)
+
     def test_shared_scheme_includes_app_and_tests(self):
         scheme = ET.parse(ROOT / 'HeartSync.xcodeproj/xcshareddata/xcschemes/HeartSync.xcscheme')
         references = scheme.findall('.//BuildableReference')

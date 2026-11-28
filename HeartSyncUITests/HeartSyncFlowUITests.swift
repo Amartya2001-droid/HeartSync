@@ -67,6 +67,144 @@ final class HeartSyncFlowUITests: XCTestCase {
         add(attachment)
     }
 
+    private func launchBackupFiles() -> (XCUIApplication, String) {
+        let app = XCUIApplication()
+        let token = UUID().uuidString
+        app.launchArguments = ["--ui-testing", "--reset", "--skip-onboarding", "--samples", "--paired-samples"]
+        app.launchEnvironment["HEARTSYNC_UI_BACKUP_FIXTURE_ID"] = token
+        app.launch()
+        XCTAssertTrue(app.buttons["home.primaryAction"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Profile"].tap()
+        return (app, token)
+    }
+
+    private func tapVisibleNativeLabel(_ label: String, in app: XCUIApplication) -> Bool {
+        let candidates = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", label, label))
+        if let element = candidates.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
+            element.tap()
+            return true
+        }
+        return false
+    }
+
+    private func localDocuments(in app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10), "Native document picker must open")
+        for _ in 0..<6 {
+            if tapVisibleNativeLabel("HeartSync", in: app) { return }
+            if tapVisibleNativeLabel("On My iPhone", in: app) { continue }
+            if tapVisibleNativeLabel("Browse", in: app) { continue }
+            if tapVisibleNativeLabel("Locations", in: app) { continue }
+        }
+        XCTFail("Cannot reach local HeartSync Documents through the native picker: \(app.debugDescription)")
+    }
+
+    private func selectNativeBackup(_ stem: String, excluding excluded: String = "", in app: XCUIApplication) {
+        localDocuments(in: app)
+        let predicate = excluded.isEmpty ? NSPredicate(format: "label BEGINSWITH %@", stem) :
+            NSPredicate(format: "label BEGINSWITH %@ AND NOT label BEGINSWITH %@", stem, excluded)
+        let entries = app.descendants(matching: .any).matching(predicate)
+        guard let entry = entries.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) else {
+            XCTFail("Native picker did not expose \(stem): \(app.debugDescription)")
+            return
+        }
+        entry.tap()
+        let open = app.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 2), open.isHittable { open.tap() }
+    }
+
+    private func waitLabel(_ element: XCUIElement, contains text: String) {
+        let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            element.exists && element.label.contains(text)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed)
+    }
+
+    private func tapProfile(_ identifier: String, in app: XCUIApplication, upward: Bool = true) {
+        let control = app.buttons[identifier]
+        seekProfile(control, in: app, upward: upward)
+        control.tap()
+    }
+
+    func testNativeBackupPickerCancellationAndReadOnlyVerification() {
+        let (app, token) = launchBackupFiles()
+        tapProfile("backup.importFile", in: app)
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Cancel"].firstMatch.tap()
+        tapProfile("backup.verifyFile", in: app)
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["backup.verificationStatus"].exists)
+        let neverExported = app.staticTexts["No JSON backup exported yet"].firstMatch
+        seekProfile(neverExported, in: app, upward: false)
+        XCTAssertTrue(neverExported.exists)
+
+        tapProfile("backup.verifyFile", in: app)
+        let stem = "HeartSync-QA-" + token
+        selectNativeBackup(stem, excluding: stem + "-invalid", in: app)
+        let result = app.staticTexts["backup.verificationStatus"]
+        waitLabel(result, contains: "Backup matches local data")
+        tapProfile("backup.verifyFile", in: app, upward: false)
+        selectNativeBackup(stem + "-invalid", in: app)
+        waitLabel(result, contains: "Could not verify")
+        let input = app.textViews["backup.input"]
+        XCTAssertEqual(input.value as? String ?? "", "", "Verification must not populate the restore preview")
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("View your shared check-in"))
+    }
+
+    func testNativeBackupFileSaveReopenReviewAndExplicitRestore() {
+        let (app, token) = launchBackupFiles()
+        tapProfile("backup.exportFile", in: app)
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Cancel"].firstMatch.tap()
+        let neverExported = app.staticTexts["No JSON backup exported yet"].firstMatch
+        seekProfile(neverExported, in: app, upward: false)
+        XCTAssertTrue(neverExported.exists, "Cancelled save cannot mark a backup exported")
+        tapProfile("backup.exportFile", in: app)
+        localDocuments(in: app)
+        let save = ["Export", "Save", "Move"].compactMap { name -> XCUIElement? in
+            let button = app.buttons[name].firstMatch
+            return button.exists && button.isHittable ? button : nil
+        }.first
+        XCTAssertNotNil(save, "Native save action must be visible: \(app.debugDescription)")
+        save?.tap()
+        waitLabel(app.staticTexts["backup.fileStatus"], contains: "Backup file saved")
+
+        tapProfile("data.clearHistory", in: app)
+        confirmAlert("Clear all saved moments?", action: "history.confirmClear", in: app)
+        XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 10))
+        app.buttons["Not now"].tap()
+        tapProfile("backup.verifyFile", in: app, upward: false)
+        let exported = "HeartSync-QA-export-" + token
+        selectNativeBackup(exported, in: app)
+        waitLabel(app.staticTexts["backup.verificationStatus"], contains: "Backup is stale")
+        tapProfile("backup.importFile", in: app, upward: false)
+        selectNativeBackup(exported, in: app)
+        waitLabel(app.staticTexts["backup.fileStatus"], contains: "File loaded for review")
+        let input = app.textViews["backup.input"]
+        XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"))
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("Start today’s check-in"), "Opening/reviewing/verifying a file must not restore history")
+        app.tabBars.buttons["Profile"].tap()
+        tapProfile("backup.importFile", in: app)
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"), "Cancelling open preserves the reviewed preview")
+        tapProfile("backup.restore", in: app)
+        confirmAlert("Restore HeartSync backup?", action: "Cancel", in: app)
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("Start today’s check-in"))
+        app.tabBars.buttons["Profile"].tap()
+        tapProfile("backup.restore", in: app)
+        confirmAlert("Restore HeartSync backup?", action: "backup.confirmRestore", in: app)
+        waitLabel(app.staticTexts["backup.restoreStatus"], contains: "Backup restored")
+        app.terminate()
+        app.launchArguments = ["--ui-testing", "--skip-onboarding"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.primaryAction"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("View your shared check-in"))
+    }
+
     func testCancelClearThenRestorePairedBackupAndRelaunch() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--reset", "--skip-onboarding", "--samples", "--paired-samples"]
