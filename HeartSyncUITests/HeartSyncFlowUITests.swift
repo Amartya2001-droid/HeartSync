@@ -126,6 +126,13 @@ final class HeartSyncFlowUITests: XCTestCase {
         let predicate = excluded.isEmpty ? NSPredicate(format: "label BEGINSWITH %@", stem) :
             NSPredicate(format: "label BEGINSWITH %@ AND NOT label BEGINSWITH %@", stem, excluded)
         let entries = app.descendants(matching: .any).matching(predicate)
+        // File Provider enumeration continues after folder navigation finishes.
+        // Wait for the actual selectable item rather than taking one early snapshot.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            entries.allElementsBoundByIndex.contains(where: { $0.exists && $0.isHittable })
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed,
+                       "Native file must become selectable: \(stem)")
         guard let entry = entries.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) else {
             XCTFail("Native picker did not expose \(stem): \(app.debugDescription)")
             return
