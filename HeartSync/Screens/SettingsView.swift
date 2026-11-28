@@ -180,6 +180,7 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("backup.safety")
                     .accessibilityLabel("Data safety")
                     .accessibilityValue("\(store.exportStatus.title). \(store.exportStatus.detail). \(store.lastBackupExportLabel)")
 

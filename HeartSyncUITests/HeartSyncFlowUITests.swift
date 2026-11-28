@@ -135,7 +135,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["backup.verificationStatus"].exists)
-        let safety = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Data safety")).firstMatch
+        let safety = app.descendants(matching: .any).matching(identifier: "backup.safety").firstMatch
         seekProfile(safety, in: app, upward: false)
         XCTAssertTrue((safety.value as? String ?? "").contains("No JSON backup exported yet"))
 
@@ -159,7 +159,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         tapProfile("backup.exportFile", in: app)
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["Cancel"].firstMatch.tap()
-        let safety = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Data safety")).firstMatch
+        let safety = app.descendants(matching: .any).matching(identifier: "backup.safety").firstMatch
         seekProfile(safety, in: app, upward: false)
         XCTAssertTrue((safety.value as? String ?? "").contains("No JSON backup exported yet"), "Cancelled save cannot mark a backup exported")
         tapProfile("backup.exportFile", in: app)
