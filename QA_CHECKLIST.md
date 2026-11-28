@@ -12,7 +12,7 @@ Run the shared `HeartSync` scheme with `xcodebuild test` (the README has the com
 - Profile accepts a valid name, explains an oversized name without claiming success, and relaunch retains the last saved name.
 - Unit regressions cover profile rollback, unreadable-state backup rejection, calendar-week bounds, supported ritual symbols, backup validation, migration and both-response persistence.
 
-CI artifacts: `ios-test-results` contains the xcresult bundle and exported attachment manifest; `home-screenshots` contains PNG captures. A passing test is evidence for its assertions, not blanket accessibility or release approval.
+CI artifacts: `ios-test-results` contains the xcresult bundle and exported attachment manifest; `simulator-review-screenshots` contains PNG captures. A passing test is evidence for its assertions, not blanket accessibility or release approval.
 
 ## Short demo / acceptance pass
 
@@ -29,7 +29,7 @@ CI artifacts: `ios-test-results` contains the xcresult bundle and exported attac
 - The bounded reader rejects folders, empty/binary data and files over 5 MB. Valid text with an invalid schema cannot enter the restore flow.
 - A real temporary-file round trip restores both perspectives with the existing JSON format.
 - Preparing/cancelling a file export does not mark it current; the completion receipt must match current data. A stale snapshot or unreadable active state cannot claim a current backup.
-- Profile's file export/import actions are reachable in the simulator. No automated test is claimed to have operated an external Files/iCloud provider.
+- Native picker tests use the simulator's local On My iPhone → HeartSync folder for save/cancel/reopen, valid/invalid verification, preview preservation, and an explicitly confirmed restore/relaunch. They do not authenticate to iCloud or establish external-provider/device behavior. Inspect the exact-head CI results before claiming these paths passed.
 
 - Read-only verification re-reads the selected URL for every request and compares logical state. Unit cases cover match, known earlier export, unknown-origin mismatch, file replacement, invalid/oversized/unreadable input, recovery, profile/partner/sample changes, format/order independence, and result invalidation after local edits. No export marker or persistent data may change.
 - Pending manual verification: save a fictional backup, select Verify backup file, confirm a match; edit local data and select the file again; confirm stale only with this session's successful export evidence, otherwise unknown-age mismatch. Replace/delete the file and reselect it to confirm it is re-read. Cancel the picker and check saved data and restore preview remain unchanged. Never auto-restore.
@@ -48,3 +48,7 @@ Do not call these checks passed from CI screenshots alone. The app is not live u
 ## Handoff completion gate
 
 A pushed branch, a green run, and a drafted report are not completion. Before ending: confirm tests on the exact head, create the PR, post the daily-log report with its link, and confirm the comment call succeeded. If CI fails, fix the failure and repeat the gate; never publish a passing claim for a failed run.
+
+## Fictional review captures
+
+`testCaptureSixScreenFictionalReviewSequence` records the six states from MARKETING.md using the actual app: welcome, pre-check-in Home, ratings, partner consent before save, conversation prompt and Moments. Attachment names are Review-01 through Review-06 with a simulator suffix. See [the capture packet](release/STORE_CAPTURE_PACKET.md). They are unapproved review images, not physical-device captures or a complete App Store submission set.

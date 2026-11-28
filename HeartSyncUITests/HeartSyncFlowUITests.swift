@@ -169,6 +169,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         XCTAssertNotNil(save, "Native save action must be visible: \(app.debugDescription)")
         save?.tap()
         waitLabel(app.staticTexts["backup.fileStatus"], contains: "Backup file saved")
+        screenshot(app, name: "Native-local-backup-save-feedback")
 
         tapProfile("data.clearHistory", in: app)
         confirmAlert("Clear all saved moments?", action: "history.confirmClear", in: app)
@@ -181,6 +182,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         tapProfile("backup.importFile", in: app, upward: false)
         selectNativeBackup(exported, in: app)
         waitLabel(app.staticTexts["backup.fileStatus"], contains: "File loaded for review")
+        screenshot(app, name: "Native-file-preview-before-explicit-restore")
         let input = app.textViews["backup.input"]
         XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"))
         app.tabBars.buttons["Home"].tap()
@@ -203,6 +205,56 @@ final class HeartSyncFlowUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["home.primaryAction"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("View your shared check-in"))
+    }
+
+    func testCaptureSixScreenFictionalReviewSequence() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--reset"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["onboarding.welcomeTitle"].waitForExistence(timeout: 15))
+        screenshot(app, name: "Review-01-Welcome-simulator")
+        let begin = app.buttons["onboarding.primary"]
+        reveal(begin, in: app)
+        begin.tap()
+        app.tabBars.buttons["Home"].tap()
+        let start = app.buttons["home.primaryAction"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(start.label.contains("Start today’s check-in"))
+        reveal(start, in: app)
+        screenshot(app, name: "Review-02-Home-before-check-in-simulator")
+        start.tap()
+        XCTAssertTrue(app.navigationBars["Check-In"].waitForExistence(timeout: 5))
+        screenshot(app, name: "Review-03-Check-In-ratings-simulator")
+        let reflection = app.descendants(matching: .any).matching(identifier: "checkIn.note").firstMatch
+        reveal(reflection, in: app)
+        reflection.tap()
+        reflection.typeText("Fictional demo: We took a walk and listened.")
+        app.buttons["keyboard.done"].tap()
+        app.buttons["checkIn.save"].tap()
+        XCTAssertTrue(app.buttons["checkIn.continueTogether"].waitForExistence(timeout: 5))
+        app.buttons["checkIn.continueTogether"].tap()
+        let savePartner = app.buttons["couple.save"]
+        reveal(savePartner, in: app)
+        XCTAssertFalse(savePartner.isEnabled)
+        let consent = app.switches["couple.consent"]
+        reveal(consent, in: app)
+        screenshot(app, name: "Review-04-Together-before-consent-simulator")
+        consent.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let agreed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: consent)
+        XCTAssertEqual(XCTWaiter.wait(for: [agreed], timeout: 5), .completed)
+        reveal(savePartner, in: app)
+        XCTAssertTrue(savePartner.isEnabled)
+        savePartner.tap()
+        let summary = app.staticTexts["couple.summary"]
+        reveal(summary, in: app)
+        screenshot(app, name: "Review-05-Together-conversation-simulator")
+        app.navigationBars["Together"].buttons["Done"].tap()
+        app.tabBars.buttons["Moments"].tap()
+        XCTAssertTrue(app.navigationBars["Moments"].waitForExistence(timeout: 5))
+        let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Fictional demo: We took a walk and listened.")).firstMatch
+        reveal(saved, in: app)
+        XCTAssertTrue(saved.exists)
+        screenshot(app, name: "Review-06-Moments-simulator")
     }
 
     func testCancelClearThenRestorePairedBackupAndRelaunch() {
