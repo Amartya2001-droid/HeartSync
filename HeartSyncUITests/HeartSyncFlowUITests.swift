@@ -164,14 +164,6 @@ final class HeartSyncFlowUITests: XCTestCase {
         tapProfile("backup.exportFile", in: app)
         let exporterCancel = nativePickerCancel(in: app)
         let presented = exporterCancel.waitForExistence(timeout: 20)
-        if !presented {
-            print("EXPORTER APP HIERARCHY: \(app.debugDescription)")
-            let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            print("EXPORTER SYSTEM HIERARCHY: \(system.debugDescription)")
-            let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
-            print("FILES APP STATE: \(files.state.rawValue)")
-            if files.state != .notRunning { print("FILES APP HIERARCHY: \(files.debugDescription)") }
-        }
         XCTAssertTrue(presented, "The native exporter must offer cancellation")
         exporterCancel.tap()
         let safety = app.descendants(matching: .any).matching(identifier: "backup.safety").firstMatch
