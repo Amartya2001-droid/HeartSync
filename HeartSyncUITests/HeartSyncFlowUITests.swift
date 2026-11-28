@@ -112,7 +112,8 @@ final class HeartSyncFlowUITests: XCTestCase {
         if open.waitForExistence(timeout: 2), open.isHittable { open.tap() }
     }
 
-    private func waitLabel(_ element: XCUIElement, contains text: String) {
+    private func waitLabel(_ element: XCUIElement, contains text: String, in app: XCUIApplication) {
+        reveal(element, in: app)
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             element.exists && element.label.contains(text)
         }, object: nil)
@@ -134,19 +135,20 @@ final class HeartSyncFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertFalse(app.staticTexts["backup.verificationStatus"].exists)
-        let neverExported = app.staticTexts["No JSON backup exported yet"].firstMatch
-        seekProfile(neverExported, in: app, upward: false)
-        XCTAssertTrue(neverExported.exists)
+        let safety = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Data safety")).firstMatch
+        seekProfile(safety, in: app, upward: false)
+        XCTAssertTrue((safety.value as? String ?? "").contains("No JSON backup exported yet"))
 
         tapProfile("backup.verifyFile", in: app)
         let stem = "HeartSync-QA-" + token
         selectNativeBackup(stem, excluding: stem + "-invalid", in: app)
         let result = app.staticTexts["backup.verificationStatus"]
-        waitLabel(result, contains: "Backup matches local data")
+        waitLabel(result, contains: "Backup matches local data", in: app)
         tapProfile("backup.verifyFile", in: app, upward: false)
         selectNativeBackup(stem + "-invalid", in: app)
-        waitLabel(result, contains: "Could not verify")
+        waitLabel(result, contains: "Could not verify", in: app)
         let input = app.textViews["backup.input"]
+        reveal(input, in: app)
         XCTAssertEqual(input.value as? String ?? "", "", "Verification must not populate the restore preview")
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("View your shared check-in"))
@@ -157,9 +159,9 @@ final class HeartSyncFlowUITests: XCTestCase {
         tapProfile("backup.exportFile", in: app)
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["Cancel"].firstMatch.tap()
-        let neverExported = app.staticTexts["No JSON backup exported yet"].firstMatch
-        seekProfile(neverExported, in: app, upward: false)
-        XCTAssertTrue(neverExported.exists, "Cancelled save cannot mark a backup exported")
+        let safety = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Data safety")).firstMatch
+        seekProfile(safety, in: app, upward: false)
+        XCTAssertTrue((safety.value as? String ?? "").contains("No JSON backup exported yet"), "Cancelled save cannot mark a backup exported")
         tapProfile("backup.exportFile", in: app)
         localDocuments(in: app)
         let save = ["Export", "Save", "Move"].compactMap { name -> XCUIElement? in
@@ -168,7 +170,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         }.first
         XCTAssertNotNil(save, "Native save action must be visible: \(app.debugDescription)")
         save?.tap()
-        waitLabel(app.staticTexts["backup.fileStatus"], contains: "Backup file saved")
+        waitLabel(app.staticTexts["backup.fileStatus"], contains: "Backup file saved", in: app)
         screenshot(app, name: "Native-local-backup-save-feedback")
 
         tapProfile("data.clearHistory", in: app)
@@ -178,12 +180,13 @@ final class HeartSyncFlowUITests: XCTestCase {
         tapProfile("backup.verifyFile", in: app, upward: false)
         let exported = "HeartSync-QA-export-" + token
         selectNativeBackup(exported, in: app)
-        waitLabel(app.staticTexts["backup.verificationStatus"], contains: "Backup is stale")
+        waitLabel(app.staticTexts["backup.verificationStatus"], contains: "Backup is stale", in: app)
         tapProfile("backup.importFile", in: app, upward: false)
         selectNativeBackup(exported, in: app)
-        waitLabel(app.staticTexts["backup.fileStatus"], contains: "File loaded for review")
+        waitLabel(app.staticTexts["backup.fileStatus"], contains: "File loaded for review", in: app)
         screenshot(app, name: "Native-file-preview-before-explicit-restore")
         let input = app.textViews["backup.input"]
+        reveal(input, in: app)
         XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"))
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("Start today’s check-in"), "Opening/reviewing/verifying a file must not restore history")
@@ -191,6 +194,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         tapProfile("backup.importFile", in: app)
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["Cancel"].firstMatch.tap()
+        reveal(input, in: app)
         XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"), "Cancelling open preserves the reviewed preview")
         tapProfile("backup.restore", in: app)
         confirmAlert("Restore HeartSync backup?", action: "Cancel", in: app)
@@ -199,7 +203,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         app.tabBars.buttons["Profile"].tap()
         tapProfile("backup.restore", in: app)
         confirmAlert("Restore HeartSync backup?", action: "backup.confirmRestore", in: app)
-        waitLabel(app.staticTexts["backup.restoreStatus"], contains: "Backup restored")
+        waitLabel(app.staticTexts["backup.restoreStatus"], contains: "Backup restored", in: app)
         app.terminate()
         app.launchArguments = ["--ui-testing", "--skip-onboarding"]
         app.launch()
