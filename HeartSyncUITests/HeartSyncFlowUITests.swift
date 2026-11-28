@@ -222,7 +222,9 @@ final class HeartSyncFlowUITests: XCTestCase {
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("Start today’s check-in"), "Opening/reviewing/verifying a file must not restore history")
         app.tabBars.buttons["Profile"].tap()
-        tapProfile("backup.importFile", in: app)
+        // Profile retains its scroll position near the JSON preview across tabs.
+        // The earlier file actions can be outside the lazy form's element tree.
+        tapProfile("backup.importFile", in: app, upward: false)
         cancelNativePicker(in: app)
         reveal(input, in: app)
         XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"), "Cancelling open preserves the reviewed preview")
