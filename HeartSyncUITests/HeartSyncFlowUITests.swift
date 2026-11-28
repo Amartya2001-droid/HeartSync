@@ -92,6 +92,24 @@ final class HeartSyncFlowUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
     }
 
+    private func cancelNativePicker(in app: XCUIApplication) {
+        let cancel = nativePickerCancel(in: app)
+        XCTAssertTrue(cancel.waitForExistence(timeout: 20))
+        if cancel.isHittable {
+            cancel.tap()
+        } else {
+            // iOS 26 exposes the save picker's Cancel proxy with a valid frame but
+            // an invalid accessibility hit point. Tap the observed control's centre.
+            XCTAssertGreaterThan(cancel.frame.width, 0)
+            XCTAssertGreaterThan(cancel.frame.height, 0)
+            cancel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            !self.nativePickerCancel(in: app).exists
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed, "Cancellation must actually dismiss the native picker")
+    }
+
     private func localDocuments(in app: XCUIApplication) {
         XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 10), "Native document picker must open")
         for _ in 0..<6 {
@@ -134,11 +152,9 @@ final class HeartSyncFlowUITests: XCTestCase {
     func testNativeBackupPickerCancellationAndReadOnlyVerification() {
         let (app, token) = launchBackupFiles()
         tapProfile("backup.importFile", in: app)
-        XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 10))
-        nativePickerCancel(in: app).tap()
+        cancelNativePicker(in: app)
         tapProfile("backup.verifyFile", in: app)
-        XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 10))
-        nativePickerCancel(in: app).tap()
+        cancelNativePicker(in: app)
         XCTAssertFalse(app.staticTexts["backup.verificationStatus"].exists)
         let safety = app.descendants(matching: .any).matching(identifier: "backup.safety").firstMatch
         seekProfile(safety, in: app, upward: false)
@@ -162,10 +178,7 @@ final class HeartSyncFlowUITests: XCTestCase {
     func testNativeBackupFileSaveReopenReviewAndExplicitRestore() {
         let (app, token) = launchBackupFiles()
         tapProfile("backup.exportFile", in: app)
-        let exporterCancel = nativePickerCancel(in: app)
-        let presented = exporterCancel.waitForExistence(timeout: 20)
-        XCTAssertTrue(presented, "The native exporter must offer cancellation")
-        exporterCancel.tap()
+        cancelNativePicker(in: app)
         let safety = app.descendants(matching: .any).matching(identifier: "backup.safety").firstMatch
         seekProfile(safety, in: app, upward: false)
         XCTAssertTrue((safety.value as? String ?? "").contains("No JSON backup exported yet"), "Cancelled save cannot mark a backup exported")
@@ -199,8 +212,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("Start today’s check-in"), "Opening/reviewing/verifying a file must not restore history")
         app.tabBars.buttons["Profile"].tap()
         tapProfile("backup.importFile", in: app)
-        XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 10))
-        nativePickerCancel(in: app).tap()
+        cancelNativePicker(in: app)
         reveal(input, in: app)
         XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"), "Cancelling open preserves the reviewed preview")
         tapProfile("backup.restore", in: app)
