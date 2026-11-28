@@ -95,14 +95,18 @@ final class HeartSyncFlowUITests: XCTestCase {
     private func cancelNativePicker(in app: XCUIApplication) {
         let cancel = nativePickerCancel(in: app)
         XCTAssertTrue(cancel.waitForExistence(timeout: 20))
-        if cancel.isHittable {
-            cancel.tap()
+        if cancel.elementType == .other {
+            // iOS 26's save-picker toolbar proxy has no actionable hit point.
+            // Cancel through the native sheet's interactive dismissal gesture.
+            let picker = app.otherElements["Browse View (Picker)"].firstMatch
+            XCTAssertTrue(picker.exists)
+            let frame = picker.frame
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 4))
+            let end = origin.withOffset(CGVector(dx: frame.midX, dy: frame.maxY - 20))
+            start.press(forDuration: 0.1, thenDragTo: end)
         } else {
-            // iOS 26 exposes the save picker's Cancel proxy with a valid frame but
-            // an invalid accessibility hit point. Tap the observed control's centre.
-            XCTAssertGreaterThan(cancel.frame.width, 0)
-            XCTAssertGreaterThan(cancel.frame.height, 0)
-            cancel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            cancel.tap()
         }
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             !self.nativePickerCancel(in: app).exists
