@@ -10,11 +10,10 @@ struct SettingsView: View {
     @State private var partnerName = ""
     @State private var milestone = ""
     @State private var supportFocus = ""
-    @State private var showBackupExporter = false
     @State private var showBackupImporter = false
     @State private var isReadingBackupFile = false
     @State private var isSelectingForVerification = false
-    @State private var backupDocument: HeartSyncBackupDocument?
+    @State private var backupExportRequest: BackupExportRequest?
     @State private var backupFileMessage = ""
     @State private var backupImportText = ""
     @State private var backupCopyMessage = ""
@@ -189,8 +188,7 @@ struct SettingsView: View {
                             backupFileMessage = "A backup file could not be prepared. Resolve recovery warnings or invalid draft values, and keep the JSON snapshot within the 5 MB limit."
                             return
                         }
-                        backupDocument = document
-                        showBackupExporter = true
+                        backupExportRequest = BackupExportRequest(document: document)
                     } label: {
                         Label("Save backup file", systemImage: "square.and.arrow.up")
                     }
@@ -443,19 +441,23 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(HeartSyncTheme.background.ignoresSafeArea())
             .navigationTitle("Profile")
-            .fileExporter(isPresented: $showBackupExporter, document: backupDocument,
-                          contentType: .json, defaultFilename: backupExportFilename) { result in
-                switch result {
-                case .success:
-                    if let document = backupDocument, store.completeBackupFileExport(document) {
-                        backupFileMessage = "Backup file saved. Keep it somewhere safe; it includes both responses."
-                    } else {
-                        backupFileMessage = "The snapshot file was saved, but current data changed or needs recovery. Export again before calling the backup current."
+            .background {
+                if let request = backupExportRequest {
+                    BackupFileExporter(document: request.document, filename: backupExportFilename) { result in
+                        switch result {
+                        case .success:
+                            if store.completeBackupFileExport(request.document) {
+                                backupFileMessage = "Backup file saved. Keep it somewhere safe; it includes both responses."
+                            } else {
+                                backupFileMessage = "The snapshot file was saved, but current data changed or needs recovery. Export again before calling the backup current."
+                            }
+                        case .failure(let error):
+                            backupFileMessage = fileFailureMessage(error, operation: "Save")
+                        }
+                        backupExportRequest = nil
                     }
-                case .failure(let error):
-                    backupFileMessage = fileFailureMessage(error, operation: "Save")
+                    .id(request.id)
                 }
-                backupDocument = nil
             }
             .fileImporter(isPresented: $showBackupImporter, allowedContentTypes: [.json]) { result in
                 switch result {
@@ -614,5 +616,31 @@ struct SettingsView_Previews: PreviewProvider {
         HeartSyncPreview {
             SettingsView()
         }
+    }
+}
+
+private struct BackupExportRequest: Identifiable {
+    let id = UUID()
+    let document: HeartSyncBackupDocument
+}
+
+/// Mount the native exporter with its immutable document before requesting presentation.
+/// A fresh identity also allows another save when native cancellation has no callback.
+private struct BackupFileExporter: View {
+    let document: HeartSyncBackupDocument
+    let filename: String
+    let completion: (Result<URL, Error>) -> Void
+    @State private var isPresented = false
+    @State private var didPresent = false
+
+    var body: some View {
+        Color.clear.frame(width: 1, height: 1)
+            .fileExporter(isPresented: $isPresented, document: document,
+                          contentType: .json, defaultFilename: filename, onCompletion: completion)
+            .onAppear {
+                guard !didPresent else { return }
+                didPresent = true
+                isPresented = true
+            }
     }
 }
