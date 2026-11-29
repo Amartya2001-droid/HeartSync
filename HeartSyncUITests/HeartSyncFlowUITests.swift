@@ -88,30 +88,52 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     private func nativePickerCancel(in app: XCUIApplication) -> XCUIElement {
-        // The iOS 26 save picker exposes Cancel as Other; the open picker uses Button.
+        // iOS 26 can expose the same native toolbar action as Button or Other.
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
     }
 
+    private func nativePickerIsPresented(in app: XCUIApplication) -> Bool {
+        nativePickerCancel(in: app).exists ||
+            app.otherElements["Browse View (Picker)"].firstMatch.exists ||
+            app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists
+    }
+
     private func cancelNativePicker(in app: XCUIApplication) {
-        let cancel = nativePickerCancel(in: app)
-        XCTAssertTrue(cancel.waitForExistence(timeout: 20))
-        if cancel.elementType == .other {
-            // iOS 26's save-picker toolbar proxy has no actionable hit point.
-            // Cancel through the native sheet's interactive dismissal gesture.
-            let picker = app.otherElements["Browse View (Picker)"].firstMatch
-            XCTAssertTrue(picker.exists)
-            let frame = picker.frame
+        XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 30),
+                      "A native picker must appear before cancellation")
+        // The toolbar's accessibility role is not a reliable interaction signal:
+        // both Button and Other have produced invalid (-1, -1) hit points in CI.
+        // Use actual native sheet gestures, then observe dismissal before retrying.
+        for attempt in 1...3 {
+            let cancel = nativePickerCancel(in: app)
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                cancel.exists && cancel.frame.width > 0 && cancel.frame.height > 0
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+            let frame = cancel.frame
             let origin = app.coordinate(withNormalizedOffset: .zero)
-            let start = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 4))
-            let end = origin.withOffset(CGVector(dx: frame.midX, dy: frame.maxY - 20))
+            // Cancel's observed toolbar frame anchors the sheet's top edge.
+            let start = origin.withOffset(CGVector(dx: app.frame.midX, dy: max(app.frame.minY + 4, frame.minY - 16)))
+            let end = origin.withOffset(CGVector(dx: app.frame.midX, dy: app.frame.maxY - 20))
             start.press(forDuration: 0.1, thenDragTo: end)
-        } else {
-            cancel.tap()
+            let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
+            }, object: nil)
+            if XCTWaiter.wait(for: [dismissed], timeout: 10) == .completed { return }
+            screenshot(app, name: "Native-picker-dismissal-attempt-\(attempt)")
+            // Some open presentations are full screen: activate the observed Cancel
+            // frame directly, avoiding XCTest's invalid accessibility hit point.
+            if cancel.exists {
+                let bounds = cancel.frame
+                XCTAssertTrue(app.frame.contains(bounds), "Cancel must be on screen")
+                origin.withOffset(CGVector(dx: bounds.midX, dy: bounds.midY)).tap()
+                let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
+                }, object: nil)
+                if XCTWaiter.wait(for: [closed], timeout: 10) == .completed { return }
+            }
         }
-        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            !self.nativePickerCancel(in: app).exists
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed, "Cancellation must actually dismiss the native picker")
+        XCTFail("Native picker must actually dismiss after bounded cancellation gestures: \(app.debugDescription)")
     }
 
     private func localDocuments(in app: XCUIApplication) {
