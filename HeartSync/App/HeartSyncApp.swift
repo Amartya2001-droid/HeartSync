@@ -32,6 +32,18 @@ struct HeartSyncApp: App {
             }
         }
         #endif
+        #if DEBUG
+        if arguments.contains("--ui-testing"), arguments.contains("--samples"), arguments.contains("--paired-samples"),
+           let token = ProcessInfo.processInfo.environment["HEARTSYNC_UI_BACKUP_FIXTURE_ID"],
+           let document = initialStore.prepareBackupFile() {
+            do {
+                let directory = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+                _ = try HeartSyncUITestBackupFiles.write(in: directory, token: token, backup: document.data)
+            } catch {
+                assertionFailure("Could not prepare isolated fictional backup fixtures: \(error)")
+            }
+        }
+        #endif
         _store = StateObject(wrappedValue: initialStore)
     }
 
@@ -43,3 +55,20 @@ struct HeartSyncApp: App {
         }
     }
 }
+
+#if DEBUG
+/// Only invoked by the explicit UI-testing + fictional paired-samples launch above.
+/// Unique names and no-overwrite writes leave any existing documents untouched.
+enum HeartSyncUITestBackupFiles {
+    static func write(in directory: URL, token: String, backup: Data) throws -> [URL] {
+        guard let identifier = UUID(uuidString: token) else { throw CocoaError(.fileWriteInvalidFileName) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let stem = "HeartSync-QA-" + identifier.uuidString
+        let valid = directory.appendingPathComponent(stem + ".json")
+        let invalid = directory.appendingPathComponent(stem + "-invalid.json")
+        try backup.write(to: valid, options: .withoutOverwriting)
+        try Data("{\"invalid\":true}".utf8).write(to: invalid, options: .withoutOverwriting)
+        return [valid, invalid]
+    }
+}
+#endif

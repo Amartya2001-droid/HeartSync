@@ -1,4 +1,4 @@
-# Privacy API inventory — November 27, 2026
+# Privacy API inventory — November 28, 2026
 
 Technical source inventory, not App Store Connect approval, a published privacy policy, or legal certification. Re-audit when behavior/dependencies change. Amartya approves the final privacy answers and actual support/privacy URLs.
 
@@ -9,6 +9,8 @@ Technical source inventory, not App Store Connect approval, a published privacy 
 Source: `Supporting/HeartSyncStore.swift`, `App/ContentView.swift`, `App/HeartSyncApp.swift`, `Screens/SettingsView.swift`, `SampleData/HeartSyncPreview.swift`.
 
 The backup reader requests regular-file and file-size metadata for a user-selected file and bounded content reading; it does not request creation/modification timestamps or available disk capacity. No system boot-time or active-keyboard enumeration was found. No third-party SDKs or application network/analytics/tracking code were found in the current project. Do not add speculative API reasons.
+
+Files integration enables UIFileSharingEnabled and LSSupportsOpeningDocumentsInPlace, exposing the app's Documents directory through the local provider/system sharing. The versioned store/recovery data remains in private UserDefaults. Only explicitly opted-in DEBUG UI tests seed uniquely named fictional documents; Release contains no fixture writer. This change does not add networking, tracking or another required-reason API category. See the [unpublished policy/support draft](POLICY_SUPPORT_DRAFT.md) for the user-directed export and deletion limits.
 
 The manifest declares no tracking, tracking domains or developer data collection for this implementation. This does not mean user data cannot leave the device: the user can explicitly export readable JSON containing both responses, copy text or use the system share sheet/Files providers. These destination choices are not developer-operated account or cloud-sync services. Final App Store privacy answers must be checked against the release archive and any future dependencies.
 

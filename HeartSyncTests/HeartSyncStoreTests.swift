@@ -24,6 +24,28 @@ final class HeartSyncStoreTests: XCTestCase {
         super.tearDown()
     }
 
+    func testBackupPickerFixturesUseUniqueNamesAndNeverOverwriteDocuments() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let token = UUID().uuidString
+        let store = HeartSyncStore(defaults: defaults)
+        let document = try XCTUnwrap(store.prepareBackupFile())
+        let files = try HeartSyncUITestBackupFiles.write(in: folder, token: token, backup: document.data)
+        XCTAssertEqual(files.count, 2)
+        XCTAssertEqual(try Data(contentsOf: files[0]), document.data)
+        XCTAssertTrue(store.canReviewBackupText(try HeartSyncBackupDocument.readContents(from: files[0])))
+        XCTAssertFalse(store.canReviewBackupText(try HeartSyncBackupDocument.readContents(from: files[1])))
+        XCTAssertThrowsError(try HeartSyncUITestBackupFiles.write(in: folder, token: token, backup: Data("replacement".utf8)))
+        XCTAssertEqual(try Data(contentsOf: files[0]), document.data)
+    }
+
+    func testBackupPickerFixturesRejectPathLikeTokensWithoutWriting() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        XCTAssertThrowsError(try HeartSyncUITestBackupFiles.write(in: folder, token: "../outside", backup: Data()))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
+
     func testAppBundlesItsPrivacyManifestWithAppOwnedDefaultsReason() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
         let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])

@@ -67,12 +67,21 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(copy['status'], 'candidate-not-submitted')
         self.assertIsNone(copy['distribution_url'])
 
+    def test_local_backup_documents_are_available_to_files(self):
+        info = plistlib.loads((ROOT / 'HeartSync/Supporting/Info.plist').read_bytes())
+        self.assertIs(info['UIFileSharingEnabled'], True)
+        self.assertIs(info['LSSupportsOpeningDocumentsInPlace'], True)
+
     def test_shared_scheme_includes_app_and_tests(self):
         scheme = ET.parse(ROOT / 'HeartSync.xcodeproj/xcshareddata/xcschemes/HeartSync.xcscheme')
         references = scheme.findall('.//BuildableReference')
         self.assertTrue(any(r.get('BlueprintName') == 'HeartSync' for r in references))
         tests = scheme.findall('.//TestableReference/BuildableReference')
         self.assertEqual([r.get('BlueprintName') for r in tests], ['HeartSyncTests', 'HeartSyncUITests'])
+        self.assertTrue(all(t.get('skipped') == 'NO' for t in scheme.findall('.//TestableReference')))
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        for filtered_flag in ['-only-testing', '-skip-testing']:
+            self.assertNotIn(filtered_flag, workflow, 'The normal CI gate must run every configured native case')
 
 
 if __name__ == '__main__':

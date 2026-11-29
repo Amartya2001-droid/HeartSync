@@ -67,6 +67,254 @@ final class HeartSyncFlowUITests: XCTestCase {
         add(attachment)
     }
 
+    private func launchBackupFiles() -> (XCUIApplication, String) {
+        let app = XCUIApplication()
+        let token = UUID().uuidString
+        app.launchArguments = ["--ui-testing", "--reset", "--skip-onboarding", "--samples", "--paired-samples"]
+        app.launchEnvironment["HEARTSYNC_UI_BACKUP_FIXTURE_ID"] = token
+        app.launch()
+        XCTAssertTrue(app.buttons["home.primaryAction"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Profile"].tap()
+        return (app, token)
+    }
+
+    private func tapVisibleNativeLabel(_ label: String, in app: XCUIApplication) -> Bool {
+        let candidates = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", label, label))
+        if let element = candidates.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
+            element.tap()
+            return true
+        }
+        return false
+    }
+
+    private func nativePickerCancel(in app: XCUIApplication) -> XCUIElement {
+        // iOS 26 can expose the same native toolbar action as Button or Other.
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+    }
+
+    private func nativePickerIsPresented(in app: XCUIApplication) -> Bool {
+        nativePickerCancel(in: app).exists ||
+            app.otherElements["Browse View (Picker)"].firstMatch.exists ||
+            app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists
+    }
+
+    private func cancelNativePicker(in app: XCUIApplication) {
+        XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 30),
+                      "A native picker must appear before cancellation")
+        // The toolbar's accessibility role is not a reliable interaction signal:
+        // both Button and Other have produced invalid (-1, -1) hit points in CI.
+        // Use actual native sheet gestures, then observe dismissal before retrying.
+        for attempt in 1...3 {
+            let cancel = nativePickerCancel(in: app)
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                cancel.exists && cancel.frame.width > 0 && cancel.frame.height > 0
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+            let frame = cancel.frame
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            // Cancel's observed toolbar frame anchors the sheet's top edge.
+            let start = origin.withOffset(CGVector(dx: app.frame.midX, dy: max(app.frame.minY + 4, frame.minY - 16)))
+            let end = origin.withOffset(CGVector(dx: app.frame.midX, dy: app.frame.maxY - 20))
+            start.press(forDuration: 0.1, thenDragTo: end)
+            let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
+            }, object: nil)
+            if XCTWaiter.wait(for: [dismissed], timeout: 10) == .completed { return }
+            screenshot(app, name: "Native-picker-dismissal-attempt-\(attempt)")
+            // Some open presentations are full screen: activate the observed Cancel
+            // frame directly, avoiding XCTest's invalid accessibility hit point.
+            if cancel.exists {
+                let bounds = cancel.frame
+                XCTAssertTrue(app.frame.contains(bounds), "Cancel must be on screen")
+                origin.withOffset(CGVector(dx: bounds.midX, dy: bounds.midY)).tap()
+                let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                    !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
+                }, object: nil)
+                if XCTWaiter.wait(for: [closed], timeout: 10) == .completed { return }
+            }
+        }
+        XCTFail("Native picker must actually dismiss after bounded cancellation gestures: \(app.debugDescription)")
+    }
+
+    private func localDocuments(in app: XCUIApplication) {
+        XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 10), "Native document picker must open")
+        for _ in 0..<6 {
+            if tapVisibleNativeLabel("HeartSync", in: app) { return }
+            if tapVisibleNativeLabel("On My iPhone", in: app) { continue }
+            if tapVisibleNativeLabel("Browse", in: app) { continue }
+            if tapVisibleNativeLabel("Locations", in: app) { continue }
+        }
+        XCTFail("Cannot reach local HeartSync Documents through the native picker: \(app.debugDescription)")
+    }
+
+    private func selectNativeBackup(_ stem: String, excluding excluded: String = "", in app: XCUIApplication) {
+        localDocuments(in: app)
+        let predicate = excluded.isEmpty ? NSPredicate(format: "label BEGINSWITH %@", stem) :
+            NSPredicate(format: "label BEGINSWITH %@ AND NOT label BEGINSWITH %@", stem, excluded)
+        let entries = app.descendants(matching: .any).matching(predicate)
+        // File Provider enumeration continues after folder navigation finishes.
+        // Wait for the actual selectable item rather than taking one early snapshot.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            entries.allElementsBoundByIndex.contains(where: { $0.exists && $0.isHittable })
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed,
+                       "Native file must become selectable: \(stem)")
+        guard let entry = entries.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) else {
+            XCTFail("Native picker did not expose \(stem): \(app.debugDescription)")
+            return
+        }
+        entry.tap()
+        let open = app.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 2), open.isHittable { open.tap() }
+    }
+
+    private func waitLabel(_ element: XCUIElement, contains text: String, in app: XCUIApplication) {
+        reveal(element, in: app)
+        let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            element.exists && element.label.contains(text)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed)
+    }
+
+    private func tapProfile(_ identifier: String, in app: XCUIApplication, upward: Bool = true) {
+        let control = app.buttons[identifier]
+        seekProfile(control, in: app, upward: upward)
+        control.tap()
+    }
+
+    func testNativeBackupPickerCancellationAndReadOnlyVerification() {
+        let (app, token) = launchBackupFiles()
+        tapProfile("backup.importFile", in: app)
+        cancelNativePicker(in: app)
+        tapProfile("backup.verifyFile", in: app)
+        cancelNativePicker(in: app)
+        XCTAssertFalse(app.staticTexts["backup.verificationStatus"].exists)
+        let safety = app.descendants(matching: .any).matching(identifier: "backup.safety").firstMatch
+        seekProfile(safety, in: app, upward: false)
+        XCTAssertTrue((safety.value as? String ?? "").contains("No JSON backup exported yet"))
+
+        tapProfile("backup.verifyFile", in: app)
+        let stem = "HeartSync-QA-" + token
+        selectNativeBackup(stem, excluding: stem + "-invalid", in: app)
+        let result = app.staticTexts["backup.verificationStatus"]
+        waitLabel(result, contains: "Backup matches local data", in: app)
+        tapProfile("backup.verifyFile", in: app, upward: false)
+        selectNativeBackup(stem + "-invalid", in: app)
+        waitLabel(result, contains: "Could not verify", in: app)
+        let input = app.textViews["backup.input"]
+        reveal(input, in: app)
+        XCTAssertEqual(input.value as? String ?? "", "", "Verification must not populate the restore preview")
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("View your shared check-in"))
+    }
+
+    func testNativeBackupFileSaveReopenReviewAndExplicitRestore() {
+        let (app, token) = launchBackupFiles()
+        tapProfile("backup.exportFile", in: app)
+        cancelNativePicker(in: app)
+        let safety = app.descendants(matching: .any).matching(identifier: "backup.safety").firstMatch
+        seekProfile(safety, in: app, upward: false)
+        XCTAssertTrue((safety.value as? String ?? "").contains("No JSON backup exported yet"), "Cancelled save cannot mark a backup exported")
+        tapProfile("backup.exportFile", in: app)
+        localDocuments(in: app)
+        let save = ["Export", "Save", "Move"].compactMap { name -> XCUIElement? in
+            let button = app.buttons[name].firstMatch
+            return button.exists && button.isHittable ? button : nil
+        }.first
+        XCTAssertNotNil(save, "Native save action must be visible: \(app.debugDescription)")
+        save?.tap()
+        waitLabel(app.staticTexts["backup.fileStatus"], contains: "Backup file saved", in: app)
+        screenshot(app, name: "Native-local-backup-save-feedback")
+
+        tapProfile("data.clearHistory", in: app)
+        confirmAlert("Clear all saved moments?", action: "history.confirmClear", in: app)
+        XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: 10))
+        app.buttons["Not now"].tap()
+        tapProfile("backup.verifyFile", in: app, upward: false)
+        let exported = "HeartSync-QA-export-" + token
+        selectNativeBackup(exported, in: app)
+        waitLabel(app.staticTexts["backup.verificationStatus"], contains: "Backup is stale", in: app)
+        tapProfile("backup.importFile", in: app, upward: false)
+        selectNativeBackup(exported, in: app)
+        waitLabel(app.staticTexts["backup.fileStatus"], contains: "File loaded for review", in: app)
+        screenshot(app, name: "Native-file-preview-before-explicit-restore")
+        let input = app.textViews["backup.input"]
+        reveal(input, in: app)
+        XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"))
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("Start today’s check-in"), "Opening/reviewing/verifying a file must not restore history")
+        app.tabBars.buttons["Profile"].tap()
+        // Profile retains its scroll position near the JSON preview across tabs.
+        // The earlier file actions can be outside the lazy form's element tree.
+        tapProfile("backup.importFile", in: app, upward: false)
+        cancelNativePicker(in: app)
+        reveal(input, in: app)
+        XCTAssertTrue((input.value as? String ?? "").contains("Fictional partner perspective"), "Cancelling open preserves the reviewed preview")
+        tapProfile("backup.restore", in: app)
+        confirmAlert("Restore HeartSync backup?", action: "Cancel", in: app)
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("Start today’s check-in"))
+        app.tabBars.buttons["Profile"].tap()
+        tapProfile("backup.restore", in: app)
+        confirmAlert("Restore HeartSync backup?", action: "backup.confirmRestore", in: app)
+        waitLabel(app.staticTexts["backup.restoreStatus"], contains: "Backup restored", in: app)
+        app.terminate()
+        app.launchArguments = ["--ui-testing", "--skip-onboarding"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.primaryAction"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["home.primaryAction"].label.contains("View your shared check-in"))
+    }
+
+    func testCaptureSixScreenFictionalReviewSequence() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--reset"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["onboarding.welcomeTitle"].waitForExistence(timeout: 15))
+        screenshot(app, name: "Review-01-Welcome-simulator")
+        let begin = app.buttons["onboarding.primary"]
+        reveal(begin, in: app)
+        begin.tap()
+        app.tabBars.buttons["Home"].tap()
+        let start = app.buttons["home.primaryAction"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(start.label.contains("Start today’s check-in"))
+        reveal(start, in: app)
+        screenshot(app, name: "Review-02-Home-before-check-in-simulator")
+        start.tap()
+        XCTAssertTrue(app.navigationBars["Check-In"].waitForExistence(timeout: 5))
+        screenshot(app, name: "Review-03-Check-In-ratings-simulator")
+        let reflection = app.descendants(matching: .any).matching(identifier: "checkIn.note").firstMatch
+        reveal(reflection, in: app)
+        reflection.tap()
+        reflection.typeText("Fictional demo: We took a walk and listened.")
+        app.buttons["keyboard.done"].tap()
+        app.buttons["checkIn.save"].tap()
+        XCTAssertTrue(app.buttons["checkIn.continueTogether"].waitForExistence(timeout: 5))
+        app.buttons["checkIn.continueTogether"].tap()
+        let savePartner = app.buttons["couple.save"]
+        reveal(savePartner, in: app)
+        XCTAssertFalse(savePartner.isEnabled)
+        let consent = app.switches["couple.consent"]
+        reveal(consent, in: app)
+        screenshot(app, name: "Review-04-Together-before-consent-simulator")
+        consent.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let agreed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: consent)
+        XCTAssertEqual(XCTWaiter.wait(for: [agreed], timeout: 5), .completed)
+        reveal(savePartner, in: app)
+        XCTAssertTrue(savePartner.isEnabled)
+        savePartner.tap()
+        let summary = app.staticTexts["couple.summary"]
+        reveal(summary, in: app)
+        screenshot(app, name: "Review-05-Together-conversation-simulator")
+        app.navigationBars["Together"].buttons["Done"].tap()
+        app.tabBars.buttons["Moments"].tap()
+        XCTAssertTrue(app.navigationBars["Moments"].waitForExistence(timeout: 5))
+        let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Fictional demo: We took a walk and listened.")).firstMatch
+        reveal(saved, in: app)
+        XCTAssertTrue(saved.exists)
+        screenshot(app, name: "Review-06-Moments-simulator")
+    }
+
     func testCancelClearThenRestorePairedBackupAndRelaunch() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--reset", "--skip-onboarding", "--samples", "--paired-samples"]

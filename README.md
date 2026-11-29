@@ -29,9 +29,9 @@ Must-have behavior: save a check-in, reload it after relaunch, show it in Home/M
 
 These are pass/fail acceptance criteria, not claimed results or invented usage metrics.
 
-### Non-goals for this week
+### Scope and release target
 
-Authentication, backend/cloud or partner sync, notifications, HealthKit, third-party integrations, production analytics, medical advice, and App Store launch are outside this MVP. Existing backup export/restore, sharing, prompt suggestions, and launch-review helpers are supporting code, not additions to the core scope. Day 1 adds no product features.
+The original MVP is local and shared-device. Authentication, backend/partner sync, notifications, HealthKit, third-party integrations, production analytics and medical advice remain outside its scope. Ship week targets App Store submission readiness by November 30, 2026, subject to the release checklist and Amartya's device, signing, metadata and distribution decisions. That target is not a claim of submission or release.
 
 ## Backup files
 
@@ -39,9 +39,11 @@ Profile can **Save backup file** through the native file exporter or **Open back
 
 File saving marks a backup current only after the exporter reports success and the exported snapshot still matches current data. A cancelled/failed save is not recorded as an export; edits made while the save panel is open keep the older snapshot from being labelled current. The clipboard flow remains available, but a clipboard copy is temporary. Backup files are readable JSON, not encrypted archives; review the destination before sharing.
 
-Profile also offers **Verify backup file**: select a file to re-read it and compare its validated profile, both responses, draft and sample flag with local state. JSON formatting, export labels and history order do not affect comparison. Results distinguish a match, an earlier successful file export from this app session that is now stale, a mismatch of unknown age/origin, or an unverifiable file/state. Prior export evidence is held only in memory; after relaunch an older mismatching file has unknown age. Verification never restores data, changes the restore preview, or marks an export current. A result is invalidated when local state differs; later external file changes are not monitored, so select it again to re-check. Native picker/provider and physical-device/VoiceOver review remain pending.
+Profile also offers **Verify backup file**: select a file to re-read it and compare its validated profile, both responses, draft and sample flag with local state. JSON formatting, export labels and history order do not affect comparison. Results distinguish a match, an earlier successful file export from this app session that is now stale, a mismatch of unknown age/origin, or an unverifiable file/state. Prior export evidence is held only in memory; after relaunch an older mismatching file has unknown age. Verification never restores data, changes the restore preview, or marks an export current. A result is invalidated when local state differs; later external file changes are not monitored, so select it again to re-check. External provider and physical-device/VoiceOver review remain pending.
 
-Unit tests write/read real temporary files, restore both perspectives, reject oversized/empty/binary/folder inputs, and verify stale-export handling. Simulator UI tests check file actions are reachable; actual native picker/provider interactions, permissions and transfers on physical devices remain Amartya's manual review. No signing or new API service is required to build the feature.
+The app's Documents folder is exposed to Files as **On My iPhone → HeartSync** (and through system file sharing). The persisted check-in store stays in private UserDefaults; only documents placed/exported in Documents are exposed. Backup files are readable, unencrypted JSON; anyone with access to the chosen location may read both responses.
+
+Unit tests write/read real temporary files, restore both perspectives, reject oversized/empty/binary/folder inputs, and verify stale-export handling. Native picker regressions exercise local save/cancel/reopen/review/verification and explicit restore with fictional files. Results apply only to the tested simulator/local provider: iCloud, external providers, permissions and physical-device/VoiceOver acceptance remain unverified. Fixtures and unique export naming are DEBUG-only, require explicit UI-testing launch configuration and refuse overwrites; they never select/import/restore on a user's behalf. No signing or new API service is required to build the feature.
 
 ## Privacy manifest
 
@@ -123,6 +125,8 @@ Use an installed simulator name from `xcrun simctl list devices available`. Visu
 - [Demo script](DEMO_SCRIPT.md)
 - [Presenter checklist](PRESENTER_CHECKLIST.md)
 - [Final handoff](FINAL_HANDOFF.md)
+- [Six-screen review capture packet](release/STORE_CAPTURE_PACKET.md)
+- [Unpublished policy and support drafts](release/POLICY_SUPPORT_DRAFT.md)
 - [Release checklist](RELEASE_CHECKLIST.md)
 - [Production plan](PRODUCTION_NEXT_WEEK.md)
 - [Production risks](PRODUCTION_RISKS.md)
