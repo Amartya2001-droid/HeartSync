@@ -128,10 +128,16 @@ final class HeartSyncFlowUITests: XCTestCase {
             }, object: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
             let frame = cancel.frame
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            // Cancel's observed toolbar frame anchors the sheet's top edge.
-            let start = origin.withOffset(CGVector(dx: app.frame.midX, dy: max(app.frame.minY + 4, frame.minY - 16)))
-            let end = origin.withOffset(CGVector(dx: app.frame.midX, dy: app.frame.maxY - 20))
+            let window = app.windows.firstMatch.frame
+            XCTAssertGreaterThan(window.width, 0)
+            XCTAssertGreaterThan(window.height, 0)
+            print("Native picker coordinates: window=\(window), app=\(app.frame), cancel=\(frame)")
+            // Remote picker snapshots can report a uniformly scaled window while
+            // Application bounds stay full size. Normalize through that window;
+            // never mix raw element offsets with Application coordinates.
+            let top = max(0.01, (frame.minY - frame.height * 0.5 - window.minY) / window.height)
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: top))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
             start.press(forDuration: 0.1, thenDragTo: end)
             let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
@@ -142,8 +148,11 @@ final class HeartSyncFlowUITests: XCTestCase {
             // frame directly, avoiding XCTest's invalid accessibility hit point.
             if cancel.exists {
                 let bounds = cancel.frame
-                XCTAssertTrue(app.frame.contains(bounds), "Cancel must be on screen")
-                origin.withOffset(CGVector(dx: bounds.midX, dy: bounds.midY)).tap()
+                let currentWindow = app.windows.firstMatch.frame
+                XCTAssertTrue(currentWindow.contains(bounds), "Cancel must be inside the reported window")
+                let point = CGVector(dx: (bounds.midX - currentWindow.minX) / currentWindow.width,
+                                     dy: (bounds.midY - currentWindow.minY) / currentWindow.height)
+                app.coordinate(withNormalizedOffset: point).tap()
                 let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                     !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
                 }, object: nil)
