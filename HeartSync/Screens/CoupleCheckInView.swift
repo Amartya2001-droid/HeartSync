@@ -75,6 +75,7 @@ struct CoupleCheckInView: View {
                     ContentUnavailableView("Start with your check-in", systemImage: "heart.text.square", description: Text("Save your daily reflection in Check-In, then return here to add your partner's perspective."))
                 }
             }
+            .accessibilityIdentifier("couple.form")
             .navigationTitle("Together")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

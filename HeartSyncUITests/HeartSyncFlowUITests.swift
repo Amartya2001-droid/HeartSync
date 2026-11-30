@@ -17,32 +17,31 @@ final class HeartSyncFlowUITests: XCTestCase {
             if element.exists && element.isHittable { return }
             let exists = element.exists
             let frame = exists ? element.frame : .zero
-            // iPad presents flows in centred sheets. Scope to the target's
-            // scroll view or Form collection, never the background content.
-            let identifier = exists ? element.identifier : ""
-            let scroll = identifier.isEmpty ? nil : app.descendants(matching: .scrollView)
-                .containing(element.elementType, identifier: identifier).firstMatch
-            let form = identifier.isEmpty ? nil : app.descendants(matching: .collectionView)
-                .containing(element.elementType, identifier: identifier).firstMatch
-            // A lazy offscreen row has no resolvable identifier yet. Prefer a
-            // substantial centred modal viewport over the background app view.
-            let candidates = app.descendants(matching: .scrollView).allElementsBoundByIndex +
-                app.descendants(matching: .collectionView).allElementsBoundByIndex
-            let fallback = candidates.filter {
-                $0.exists && $0.frame.height >= app.frame.height * 0.25 &&
-                    $0.frame.width > 0 && app.frame.intersects($0.frame)
-            }.map { $0.frame }.min { $0.width * $0.height < $1.width * $1.height } ?? app.frame
-            let viewport = scroll?.exists == true ? scroll!.frame :
-                (form?.exists == true ? form!.frame : fallback)
-            let moveUp = !exists || frame.height == 0 || frame.midY > viewport.midY
-            // Keep drags in the viewport margin, away from fields and sliders.
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let x = viewport.minX + min(12, viewport.width * 0.03)
-            let start = origin.withOffset(CGVector(dx: x, dy: viewport.minY + viewport.height * (moveUp ? 0.75 : 0.30)))
-            let end = origin.withOffset(CGVector(dx: x, dy: viewport.minY + viewport.height * (moveUp ? 0.30 : 0.75)))
+            let top = app.navigationBars.firstMatch.frame.maxY
+            let moveUp = !exists || frame.height == 0 || frame.midY > top
+            // Keep drags out of nested fields, sliders and horizontal suggestion rows.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
             start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTFail("Element should be reachable by scrolling: \(element). Hierarchy: \(app.debugDescription)")
+    }
+
+    private func revealCapture(_ element: XCUIElement, viewport identifier: String, in app: XCUIApplication) {
+        let viewport = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        XCTAssertTrue(viewport.waitForExistence(timeout: 15), "Capture viewport must exist: \(identifier)")
+        for _ in 0..<16 {
+            if element.exists && element.isHittable { return }
+            let bounds = viewport.frame
+            XCTAssertGreaterThan(bounds.height, 0)
+            let below = !element.exists || element.frame.midY > bounds.midY
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let x = bounds.minX + min(12, bounds.width * 0.03)
+            let start = origin.withOffset(CGVector(dx: x, dy: bounds.minY + bounds.height * (below ? 0.75 : 0.30)))
+            let end = origin.withOffset(CGVector(dx: x, dy: bounds.minY + bounds.height * (below ? 0.30 : 0.75)))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTFail("Capture control must be reachable within \(identifier): \(app.debugDescription)")
     }
 
     private func confirmAlert(_ title: String, action: String, in app: XCUIApplication) {
@@ -291,7 +290,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["onboarding.welcomeTitle"].waitForExistence(timeout: 15))
         screenshot(app, name: "Review-01-Welcome-simulator")
         let begin = app.buttons["onboarding.primary"]
-        reveal(begin, in: app)
+        revealCapture(begin, viewport: "onboarding.scroll", in: app)
         begin.tap()
         app.buttons.matching(NSPredicate(format: "label == %@", "Home")).firstMatch.tap()
         let start = app.buttons["home.primaryAction"]
@@ -311,19 +310,19 @@ final class HeartSyncFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["checkIn.continueTogether"].waitForExistence(timeout: 5))
         app.buttons["checkIn.continueTogether"].tap()
         let savePartner = app.buttons["couple.save"]
-        reveal(savePartner, in: app)
+        revealCapture(savePartner, viewport: "couple.form", in: app)
         XCTAssertFalse(savePartner.isEnabled)
         let consent = app.switches["couple.consent"]
-        reveal(consent, in: app)
+        revealCapture(consent, viewport: "couple.form", in: app)
         screenshot(app, name: "Review-04-Together-before-consent-simulator")
         consent.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         let agreed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: consent)
         XCTAssertEqual(XCTWaiter.wait(for: [agreed], timeout: 5), .completed)
-        reveal(savePartner, in: app)
+        revealCapture(savePartner, viewport: "couple.form", in: app)
         XCTAssertTrue(savePartner.isEnabled)
         savePartner.tap()
         let summary = app.staticTexts["couple.summary"]
-        reveal(summary, in: app)
+        revealCapture(summary, viewport: "couple.form", in: app)
         screenshot(app, name: "Review-05-Together-conversation-simulator")
         app.navigationBars["Together"].buttons["Done"].tap()
         app.buttons.matching(NSPredicate(format: "label == %@", "Moments")).firstMatch.tap()
