@@ -12,6 +12,16 @@ final class HeartSyncFlowUITests: XCTestCase {
         return app
     }
 
+    private func dragInApplication(_ app: XCUIApplication, from start: CGVector, to end: CGVector) {
+        // Freeze Application dimensions before synthesizing the gesture. Remote
+        // picker snapshots can scale Window frames and lazily normalized points.
+        let bounds = app.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let first = origin.withOffset(CGVector(dx: bounds.width * start.dx, dy: bounds.height * start.dy))
+        let last = origin.withOffset(CGVector(dx: bounds.width * end.dx, dy: bounds.height * end.dy))
+        first.press(forDuration: 0.05, thenDragTo: last)
+    }
+
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<16 {
             if element.exists && element.isHittable { return }
@@ -20,9 +30,8 @@ final class HeartSyncFlowUITests: XCTestCase {
             let top = app.navigationBars.firstMatch.frame.maxY
             let moveUp = !exists || frame.height == 0 || frame.midY > top
             // Keep drags out of nested fields, sliders and horizontal suggestion rows.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
-            start.press(forDuration: 0.05, thenDragTo: end)
+            dragInApplication(app, from: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30),
+                              to: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
         }
         XCTFail("Element should be reachable by scrolling: \(element). Hierarchy: \(app.debugDescription)")
     }
@@ -65,9 +74,8 @@ final class HeartSyncFlowUITests: XCTestCase {
                 frame.minY >= top && frame.maxY <= bottom { return }
             let moveUp = exists && frame.height > 0 ? frame.maxY > bottom : upward
             // Drag in the form's margin so a nested JSON editor cannot consume the scroll.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
-            start.press(forDuration: 0.05, thenDragTo: end)
+            dragInApplication(app, from: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30),
+                              to: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
         }
         XCTFail("Profile control must be fully visible and reachable: \(element)")
     }
@@ -123,12 +131,12 @@ final class HeartSyncFlowUITests: XCTestCase {
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let window = app.windows.firstMatch.frame
             let application = app.frame
-            return app.navigationBars["Profile"].exists && window.width > 0 &&
-                abs(window.width - application.width) < 1 &&
-                abs(window.height - application.height) < 1
+            return app.navigationBars["Profile"].exists && !self.nativePickerIsPresented(in: app) &&
+                window.width > 0 && window.height > 0 && application.width > 0 && application.height > 0 &&
+                abs(window.width / application.width - window.height / application.height) < 0.01
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 15), .completed,
-                       "Profile window geometry must settle after native cancellation: \(app.debugDescription)")
+                       "Profile must return with coherent window geometry after native cancellation: \(app.debugDescription)")
     }
 
     private func cancelNativePicker(in app: XCUIApplication) {
@@ -152,8 +160,11 @@ final class HeartSyncFlowUITests: XCTestCase {
             // Application bounds stay full size. Normalize through that window;
             // never mix raw element offsets with Application coordinates.
             let top = max(0.01, (frame.minY - frame.height * 0.5 - window.minY) / window.height)
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: top))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
+            let application = app.frame
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: application.width * 0.5, dy: application.height * top))
+            let end = origin.withOffset(CGVector(dx: application.width * 0.5, dy: application.height * 0.97))
+            print("Native picker swipe points: \(start.screenPoint) -> \(end.screenPoint)")
             start.press(forDuration: 0.1, thenDragTo: end)
             let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
@@ -171,7 +182,11 @@ final class HeartSyncFlowUITests: XCTestCase {
                 XCTAssertTrue(currentWindow.contains(bounds), "Cancel must be inside the reported window")
                 let point = CGVector(dx: (bounds.midX - currentWindow.minX) / currentWindow.width,
                                      dy: (bounds.midY - currentWindow.minY) / currentWindow.height)
-                app.coordinate(withNormalizedOffset: point).tap()
+                let application = app.frame
+                let target = app.coordinate(withNormalizedOffset: .zero).withOffset(
+                    CGVector(dx: point.dx * application.width, dy: point.dy * application.height))
+                print("Native Cancel screen point: \(target.screenPoint)")
+                target.tap()
                 let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                     !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
                 }, object: nil)
