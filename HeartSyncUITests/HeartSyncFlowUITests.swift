@@ -17,11 +17,17 @@ final class HeartSyncFlowUITests: XCTestCase {
             if element.exists && element.isHittable { return }
             let exists = element.exists
             let frame = exists ? element.frame : .zero
-            let top = app.navigationBars.firstMatch.frame.maxY
-            let moveUp = !exists || frame.height == 0 || frame.midY > top
-            // Keep drags out of nested fields, sliders and horizontal suggestion rows.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
+            // iPad presents onboarding in a centred sheet. App-edge drags land
+            // outside that scroll view, so use the frontmost scroll viewport.
+            let viewport = app.scrollViews.allElementsBoundByIndex.last(where: {
+                $0.exists && $0.frame.width > 0 && $0.frame.height > 0
+            })?.frame ?? app.frame
+            let moveUp = !exists || frame.height == 0 || frame.midY > viewport.midY
+            // Keep drags in the viewport margin, away from fields and sliders.
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let x = viewport.minX + min(12, viewport.width * 0.03)
+            let start = origin.withOffset(CGVector(dx: x, dy: viewport.minY + viewport.height * (moveUp ? 0.75 : 0.30)))
+            let end = origin.withOffset(CGVector(dx: x, dy: viewport.minY + viewport.height * (moveUp ? 0.30 : 0.75)))
             start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTFail("Element should be reachable by scrolling: \(element). Hierarchy: \(app.debugDescription)")
