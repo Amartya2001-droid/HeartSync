@@ -1,0 +1,65 @@
+name: Release review captures
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/release-captures.yml'
+      - 'scripts/release_captures.py'
+      - 'scripts/test_release_captures.py'
+      - 'HeartSyncUITests/**'
+  pull_request:
+    paths:
+      - '.github/workflows/release-captures.yml'
+      - 'scripts/release_captures.py'
+      - 'scripts/test_release_captures.py'
+      - 'HeartSyncUITests/**'
+permissions:
+  contents: read
+jobs:
+  capture:
+    name: ${{ matrix.profile }} simulator review
+    runs-on: macos-15
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [iphone-medium, iphone-large, ipad-13]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify toolchain and select exact capture class
+        run: |
+          python3 scripts/ci_environment.py verify
+          xcrun simctl list devices available -j > devices.json
+          python3 scripts/release_captures.py select --profile '${{ matrix.profile }}' --devices devices.json --github-env "$GITHUB_ENV" --selection selection.json
+      - name: Wait for the selected simulator to finish booting
+        timeout-minutes: 5
+        run: xcrun simctl bootstatus "$CAPTURE_SIMULATOR_ID" -b
+      - name: Capture only the fictional six-screen sequence (not the regression gate)
+        run: |
+          set -o pipefail
+          xcodebuild test -project HeartSync.xcodeproj -scheme HeartSync \
+            -destination "platform=iOS Simulator,id=$CAPTURE_SIMULATOR_ID" \
+            -derivedDataPath .capture-deriveddata -resultBundlePath CaptureResults.xcresult \
+            -only-testing:HeartSyncUITests/HeartSyncFlowUITests/testCaptureSixScreenFictionalReviewSequence \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO | tee CaptureTest.log
+      - name: Export and audit original screenshots and unapproved JPEG candidates
+        run: |
+          xcrun xcresulttool export attachments --path CaptureResults.xcresult --output-path CaptureAttachments
+          python3 scripts/release_captures.py package --profile '${{ matrix.profile }}' --selection selection.json \
+            --attachments CaptureAttachments --output ReviewCandidates --commit "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-${{ matrix.profile }}
+          path: |
+            ReviewCandidates/
+            CaptureAttachments/
+            CaptureResults.xcresult
+            CaptureTest.log
+            selection.json
+            devices.json
+          if-no-files-found: error

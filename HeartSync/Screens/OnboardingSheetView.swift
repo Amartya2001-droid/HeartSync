@@ -150,6 +150,7 @@ struct OnboardingSheetView: View {
                 }
                 .padding(20)
             }
+            .accessibilityIdentifier("onboarding.scroll")
             .background(HeartSyncTheme.background.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -132,3 +132,5 @@ Use an installed simulator name from `xcrun simctl list devices available`. Visu
 - [Production risks](PRODUCTION_RISKS.md)
 
 These are planning and handoff documents, not evidence of a release. Daily program reports live in [issue #7](https://github.com/Amartya2001-droid/HeartSync/issues/7).
+
+Release capture preparation: the separate **Release review captures** workflow records the six fictional-data screens on medium/large iPhone and 13-inch iPad simulators, checks native dimensions and packages original PNGs plus unapproved JPEG candidates with commit/device/hash provenance. See the [capture packet](release/STORE_CAPTURE_PACKET.md). Its one-case runs supplement full CI; they do not establish physical-device/VoiceOver approval, final store assets or a live app.

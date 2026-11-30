@@ -12,6 +12,16 @@ final class HeartSyncFlowUITests: XCTestCase {
         return app
     }
 
+    private func dragInApplication(_ app: XCUIApplication, from start: CGVector, to end: CGVector) {
+        // Freeze Application dimensions before synthesizing the gesture. Remote
+        // picker snapshots can scale Window frames and lazily normalized points.
+        let bounds = app.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let first = origin.withOffset(CGVector(dx: bounds.width * start.dx, dy: bounds.height * start.dy))
+        let last = origin.withOffset(CGVector(dx: bounds.width * end.dx, dy: bounds.height * end.dy))
+        first.press(forDuration: 0.05, thenDragTo: last)
+    }
+
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<16 {
             if element.exists && element.isHittable { return }
@@ -20,11 +30,27 @@ final class HeartSyncFlowUITests: XCTestCase {
             let top = app.navigationBars.firstMatch.frame.maxY
             let moveUp = !exists || frame.height == 0 || frame.midY > top
             // Keep drags out of nested fields, sliders and horizontal suggestion rows.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
-            start.press(forDuration: 0.05, thenDragTo: end)
+            dragInApplication(app, from: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30),
+                              to: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
         }
         XCTFail("Element should be reachable by scrolling: \(element). Hierarchy: \(app.debugDescription)")
+    }
+
+    private func revealCapture(_ element: XCUIElement, viewport identifier: String, in app: XCUIApplication) {
+        let viewport = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        XCTAssertTrue(viewport.waitForExistence(timeout: 15), "Capture viewport must exist: \(identifier)")
+        for _ in 0..<16 {
+            if element.exists && element.isHittable { return }
+            let bounds = viewport.frame
+            XCTAssertGreaterThan(bounds.height, 0)
+            let below = !element.exists || element.frame.midY > bounds.midY
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let x = bounds.minX + min(12, bounds.width * 0.03)
+            let start = origin.withOffset(CGVector(dx: x, dy: bounds.minY + bounds.height * (below ? 0.75 : 0.30)))
+            let end = origin.withOffset(CGVector(dx: x, dy: bounds.minY + bounds.height * (below ? 0.30 : 0.75)))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTFail("Capture control must be reachable within \(identifier): \(app.debugDescription)")
     }
 
     private func confirmAlert(_ title: String, action: String, in app: XCUIApplication) {
@@ -48,9 +74,8 @@ final class HeartSyncFlowUITests: XCTestCase {
                 frame.minY >= top && frame.maxY <= bottom { return }
             let moveUp = exists && frame.height > 0 ? frame.maxY > bottom : upward
             // Drag in the form's margin so a nested JSON editor cannot consume the scroll.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
-            start.press(forDuration: 0.05, thenDragTo: end)
+            dragInApplication(app, from: CGVector(dx: 0.03, dy: moveUp ? 0.75 : 0.30),
+                              to: CGVector(dx: 0.03, dy: moveUp ? 0.30 : 0.75))
         }
         XCTFail("Profile control must be fully visible and reachable: \(element)")
     }
@@ -98,6 +123,22 @@ final class HeartSyncFlowUITests: XCTestCase {
             app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists
     }
 
+    private func settleProfileAfterNativePicker(in app: XCUIApplication) {
+        XCTAssertEqual(app.state, .runningForeground, "Picker cancellation must return to the running app")
+        // Refresh the foreground accessibility context after the remote Files view.
+        // Some iOS 26 snapshots retain a half-size window after dismissal.
+        app.activate()
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let window = app.windows.firstMatch.frame
+            let application = app.frame
+            return app.navigationBars["Profile"].exists && !self.nativePickerIsPresented(in: app) &&
+                window.width > 0 && window.height > 0 && application.width > 0 && application.height > 0 &&
+                abs(window.width / application.width - window.height / application.height) < 0.01
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 15), .completed,
+                       "Profile must return with coherent window geometry after native cancellation: \(app.debugDescription)")
+    }
+
     private func cancelNativePicker(in app: XCUIApplication) {
         XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 30),
                       "A native picker must appear before cancellation")
@@ -111,26 +152,48 @@ final class HeartSyncFlowUITests: XCTestCase {
             }, object: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
             let frame = cancel.frame
+            let window = app.windows.firstMatch.frame
+            XCTAssertGreaterThan(window.width, 0)
+            XCTAssertGreaterThan(window.height, 0)
+            print("Native picker coordinates: window=\(window), app=\(app.frame), cancel=\(frame)")
+            // Remote picker snapshots can report a uniformly scaled window while
+            // Application bounds stay full size. Normalize through that window;
+            // never mix raw element offsets with Application coordinates.
+            let top = max(0.01, (frame.minY - frame.height * 0.5 - window.minY) / window.height)
+            let application = app.frame
             let origin = app.coordinate(withNormalizedOffset: .zero)
-            // Cancel's observed toolbar frame anchors the sheet's top edge.
-            let start = origin.withOffset(CGVector(dx: app.frame.midX, dy: max(app.frame.minY + 4, frame.minY - 16)))
-            let end = origin.withOffset(CGVector(dx: app.frame.midX, dy: app.frame.maxY - 20))
+            let start = origin.withOffset(CGVector(dx: application.width * 0.5, dy: application.height * top))
+            let end = origin.withOffset(CGVector(dx: application.width * 0.5, dy: application.height * 0.97))
+            print("Native picker swipe points: \(start.screenPoint) -> \(end.screenPoint)")
             start.press(forDuration: 0.1, thenDragTo: end)
             let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
             }, object: nil)
-            if XCTWaiter.wait(for: [dismissed], timeout: 10) == .completed { return }
+            if XCTWaiter.wait(for: [dismissed], timeout: 10) == .completed {
+                settleProfileAfterNativePicker(in: app)
+                return
+            }
             screenshot(app, name: "Native-picker-dismissal-attempt-\(attempt)")
             // Some open presentations are full screen: activate the observed Cancel
             // frame directly, avoiding XCTest's invalid accessibility hit point.
             if cancel.exists {
                 let bounds = cancel.frame
-                XCTAssertTrue(app.frame.contains(bounds), "Cancel must be on screen")
-                origin.withOffset(CGVector(dx: bounds.midX, dy: bounds.midY)).tap()
+                let currentWindow = app.windows.firstMatch.frame
+                XCTAssertTrue(currentWindow.contains(bounds), "Cancel must be inside the reported window")
+                let point = CGVector(dx: (bounds.midX - currentWindow.minX) / currentWindow.width,
+                                     dy: (bounds.midY - currentWindow.minY) / currentWindow.height)
+                let application = app.frame
+                let target = app.coordinate(withNormalizedOffset: .zero).withOffset(
+                    CGVector(dx: point.dx * application.width, dy: point.dy * application.height))
+                print("Native Cancel screen point: \(target.screenPoint)")
+                target.tap()
                 let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                     !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
                 }, object: nil)
-                if XCTWaiter.wait(for: [closed], timeout: 10) == .completed { return }
+                if XCTWaiter.wait(for: [closed], timeout: 10) == .completed {
+                    settleProfileAfterNativePicker(in: app)
+                    return
+                }
             }
         }
         XCTFail("Native picker must actually dismiss after bounded cancellation gestures: \(app.debugDescription)")
@@ -266,15 +329,16 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     func testCaptureSixScreenFictionalReviewSequence() {
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "--reset"]
+        app.launchArguments = ["--ui-testing", "--reset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.staticTexts["onboarding.welcomeTitle"].waitForExistence(timeout: 15))
         screenshot(app, name: "Review-01-Welcome-simulator")
         let begin = app.buttons["onboarding.primary"]
-        reveal(begin, in: app)
+        revealCapture(begin, viewport: "onboarding.scroll", in: app)
         begin.tap()
-        app.tabBars.buttons["Home"].tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Home")).firstMatch.tap()
         let start = app.buttons["home.primaryAction"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         XCTAssertTrue(start.label.contains("Start today’s check-in"))
@@ -292,22 +356,22 @@ final class HeartSyncFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["checkIn.continueTogether"].waitForExistence(timeout: 5))
         app.buttons["checkIn.continueTogether"].tap()
         let savePartner = app.buttons["couple.save"]
-        reveal(savePartner, in: app)
+        revealCapture(savePartner, viewport: "couple.form", in: app)
         XCTAssertFalse(savePartner.isEnabled)
         let consent = app.switches["couple.consent"]
-        reveal(consent, in: app)
+        revealCapture(consent, viewport: "couple.form", in: app)
         screenshot(app, name: "Review-04-Together-before-consent-simulator")
         consent.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         let agreed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: consent)
         XCTAssertEqual(XCTWaiter.wait(for: [agreed], timeout: 5), .completed)
-        reveal(savePartner, in: app)
+        revealCapture(savePartner, viewport: "couple.form", in: app)
         XCTAssertTrue(savePartner.isEnabled)
         savePartner.tap()
         let summary = app.staticTexts["couple.summary"]
-        reveal(summary, in: app)
+        revealCapture(summary, viewport: "couple.form", in: app)
         screenshot(app, name: "Review-05-Together-conversation-simulator")
         app.navigationBars["Together"].buttons["Done"].tap()
-        app.tabBars.buttons["Moments"].tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Moments")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Moments"].waitForExistence(timeout: 5))
         let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Fictional demo: We took a walk and listened.")).firstMatch
         reveal(saved, in: app)
