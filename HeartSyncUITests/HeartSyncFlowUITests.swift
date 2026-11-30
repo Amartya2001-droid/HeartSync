@@ -19,13 +19,21 @@ final class HeartSyncFlowUITests: XCTestCase {
             let frame = exists ? element.frame : .zero
             // iPad presents flows in centred sheets. Scope to the target's
             // scroll view or Form collection, never the background content.
-            let identifier = element.identifier
+            let identifier = exists ? element.identifier : ""
             let scroll = identifier.isEmpty ? nil : app.descendants(matching: .scrollView)
                 .containing(element.elementType, identifier: identifier).firstMatch
             let form = identifier.isEmpty ? nil : app.descendants(matching: .collectionView)
                 .containing(element.elementType, identifier: identifier).firstMatch
+            // A lazy offscreen row has no resolvable identifier yet. Prefer a
+            // substantial centred modal viewport over the background app view.
+            let candidates = app.descendants(matching: .scrollView).allElementsBoundByIndex +
+                app.descendants(matching: .collectionView).allElementsBoundByIndex
+            let fallback = candidates.filter {
+                $0.exists && $0.frame.height >= app.frame.height * 0.25 &&
+                    $0.frame.width > 0 && app.frame.intersects($0.frame)
+            }.map { $0.frame }.min { $0.width * $0.height < $1.width * $1.height } ?? app.frame
             let viewport = scroll?.exists == true ? scroll!.frame :
-                (form?.exists == true ? form!.frame : app.frame)
+                (form?.exists == true ? form!.frame : fallback)
             let moveUp = !exists || frame.height == 0 || frame.midY > viewport.midY
             // Keep drags in the viewport margin, away from fields and sliders.
             let origin = app.coordinate(withNormalizedOffset: .zero)
