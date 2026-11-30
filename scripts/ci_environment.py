@@ -13,7 +13,7 @@ def validate_toolchain(xcode_output, sdk_output):
         raise ValueError('Require stable Xcode 26+ and the iPhoneOS 26+ SDK; no older/beta fallback')
 
 
-def select_simulator(devices):
+def select_simulator(devices, device_prefix="iPhone"):
     candidates = []
     for runtime, entries in devices.items():
         match = re.fullmatch(r'com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+(?:-\d+)*)', runtime)
@@ -23,10 +23,10 @@ def select_simulator(devices):
         if version[0] < 26:
             continue
         for device in entries:
-            if device.get('isAvailable') and device['name'].startswith('iPhone'):
+            if device.get('isAvailable') and device['name'].startswith(device_prefix):
                 candidates.append((version, device['name'], device['udid'], runtime))
     if not candidates:
-        raise ValueError('No available iPhone simulator running iOS 26+; no older-runtime fallback')
+        raise ValueError(f'No available {device_prefix} simulator running iOS 26+; no older-runtime fallback')
     return max(candidates)
 
 

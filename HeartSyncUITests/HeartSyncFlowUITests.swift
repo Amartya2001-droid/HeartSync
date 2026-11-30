@@ -266,8 +266,9 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     func testCaptureSixScreenFictionalReviewSequence() {
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing", "--reset"]
+        app.launchArguments = ["--ui-testing", "--reset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.staticTexts["onboarding.welcomeTitle"].waitForExistence(timeout: 15))
         screenshot(app, name: "Review-01-Welcome-simulator")

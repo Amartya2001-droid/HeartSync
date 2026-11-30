@@ -1,0 +1,110 @@
+"""Package actual XCTest screenshots; never synthesize or resize review evidence."""
+import argparse
+import hashlib
+import json
+import pathlib
+import re
+import shutil
+import struct
+import subprocess
+from ci_environment import select_simulator
+
+PROFILES = {
+    'iphone-medium': dict(names=['iPhone 16 Pro'], family='iPhone', pixels=(1206, 2622)),
+    'iphone-large': dict(names=['iPhone 16 Pro Max'], family='iPhone', pixels=(1320, 2868)),
+    'ipad-13': dict(names=['iPad Pro 13-inch (M4)', 'iPad Pro 13-inch (M5)'], family='iPad', pixels=(2064, 2752)),
+}
+FRAMES = ['Review-01-Welcome-simulator', 'Review-02-Home-before-check-in-simulator',
+          'Review-03-Check-In-ratings-simulator', 'Review-04-Together-before-consent-simulator',
+          'Review-05-Together-conversation-simulator', 'Review-06-Moments-simulator']
+
+
+def choose_device(devices, profile):
+    config = PROFILES[profile]
+    filtered = {runtime: [d for d in entries if d['name'] in config['names']]
+                for runtime, entries in devices.items()}
+    return select_simulator(filtered, device_prefix=config['family'])
+
+
+def attachment_records(value):
+    if isinstance(value, dict):
+        if 'exportedFileName' in value and 'suggestedHumanReadableName' in value:
+            yield value
+        for child in value.values():
+            yield from attachment_records(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from attachment_records(child)
+
+
+def inspect_frames(directory, manifest, pixels):
+    records = list(attachment_records(manifest))
+    result = []
+    root = directory.resolve()
+    for frame in FRAMES:
+        matches = [r for r in records if r['suggestedHumanReadableName'].startswith(frame + '_')
+                   or r['suggestedHumanReadableName'] == frame]
+        if len(matches) != 1:
+            raise ValueError(f'Require one actual attachment for {frame}; found {len(matches)}')
+        source = (directory / matches[0]['exportedFileName']).resolve()
+        if not source.is_relative_to(root):
+            raise ValueError('Attachment escapes exported directory')
+        data = source.read_bytes()
+        if len(data) < 33 or data[:8] != b'\x89PNG\r\n\x1a\n' or data[12:16] != b'IHDR':
+            raise ValueError(f'Not a PNG screenshot: {source}')
+        width, height = struct.unpack('>II', data[16:24])
+        if (width, height) != tuple(pixels):
+            raise ValueError(f'{frame}: actual {width}x{height}, require native {pixels}; no resizing')
+        result.append(dict(frame=frame, source=source.relative_to(root).as_posix(), width=width, height=height,
+                           sha256=hashlib.sha256(data).hexdigest()))
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['select', 'package'])
+    parser.add_argument('--profile', choices=PROFILES, required=True)
+    parser.add_argument('--devices', type=pathlib.Path)
+    parser.add_argument('--github-env', type=pathlib.Path)
+    parser.add_argument('--selection', type=pathlib.Path, required=True)
+    parser.add_argument('--attachments', type=pathlib.Path)
+    parser.add_argument('--output', type=pathlib.Path)
+    parser.add_argument('--commit')
+    args = parser.parse_args()
+    if args.action == 'select':
+        version, name, identifier, runtime = choose_device(json.loads(args.devices.read_text())['devices'], args.profile)
+        selected = dict(profile=args.profile, device=name, udid=identifier, runtime=runtime)
+        args.selection.write_text(json.dumps(selected, indent=2) + '\n')
+        with args.github_env.open('a') as out:
+            out.write('CAPTURE_SIMULATOR_ID=' + identifier + '\n')
+        print(json.dumps(selected))
+        return
+    if not args.commit or not re.fullmatch(r'[0-9a-f]{40}', args.commit):
+        parser.error('package requires a real 40-character source commit')
+    selection = json.loads(args.selection.read_text())
+    if selection['profile'] != args.profile or selection['device'] not in PROFILES[args.profile]['names']:
+        raise ValueError('Device selection does not match requested profile')
+    frames = inspect_frames(args.attachments, json.loads((args.attachments / 'manifest.json').read_text()), PROFILES[args.profile]['pixels'])
+    args.output.mkdir(parents=True, exist_ok=False)
+    for frame in frames:
+        source = args.attachments / frame['source']
+        original = args.output / (frame['frame'] + '.png')
+        shutil.copyfile(source, original)
+        candidate = args.output / (frame['frame'] + '.jpg')
+        # JPEG has no alpha channel. Keep original pixels/PNG and never resize.
+        subprocess.run(['sips', '-s', 'format', 'jpeg', str(original), '--out', str(candidate)], check=True)
+        dimensions = subprocess.check_output(['sips', '-g', 'pixelWidth', '-g', 'pixelHeight', str(candidate)], text=True)
+        actual = tuple(int(re.search(key + r': (\d+)', dimensions)[1]) for key in ['pixelWidth', 'pixelHeight'])
+        if actual != PROFILES[args.profile]['pixels']:
+            raise ValueError('JPEG conversion changed native dimensions')
+        frame['candidate'] = candidate.name
+        frame['candidate_sha256'] = hashlib.sha256(candidate.read_bytes()).hexdigest()
+    audit = dict(status='simulator-candidate-not-approved', source_commit=args.commit,
+                 selection=selection, locale='en_US', orientation='portrait', frames=frames,
+                 limits='Not physical-device/VoiceOver approval, signing, upload validation or submission')
+    (args.output / 'capture-audit.json').write_text(json.dumps(audit, indent=2) + '\n')
+    print(json.dumps(audit, indent=2))
+
+
+if __name__ == '__main__':
+    main()

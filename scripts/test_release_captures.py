@@ -1,0 +1,40 @@
+"""Portable failure cases for evidence selection/packaging; not simulator tests."""
+import pathlib
+import struct
+import tempfile
+import unittest
+from release_captures import choose_device, inspect_frames, FRAMES
+
+
+class CaptureEvidenceTests(unittest.TestCase):
+    def test_selects_requested_class_without_smaller_or_old_runtime_fallback(self):
+        devices = {'com.apple.CoreSimulator.SimRuntime.iOS-26-2': [
+            dict(name=name, udid=name, isAvailable=True) for name in
+            ['iPhone SE (3rd generation)', 'iPhone 16 Pro', 'iPhone 16 Pro Max', 'iPad Pro 13-inch (M4)']]}
+        for profile, name in [('iphone-medium', 'iPhone 16 Pro'), ('iphone-large', 'iPhone 16 Pro Max'), ('ipad-13', 'iPad Pro 13-inch (M4)')]:
+            self.assertEqual(choose_device(devices, profile)[1], name)
+        for invalid in [{}, {'com.apple.CoreSimulator.SimRuntime.iOS-18-5': devices[next(iter(devices))]},
+                        {'com.apple.CoreSimulator.SimRuntime.iOS-26-2': [dict(name='iPad mini', udid='wrong', isAvailable=True)]}]:
+            with self.assertRaises(ValueError):
+                choose_device(invalid, 'ipad-13')
+
+    def test_audit_requires_six_unique_native_size_files_and_rejects_escape(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            manifest = [{'attachments': []}]
+            for i, name in enumerate(FRAMES):
+                filename = f'{i}.png'
+                (root / filename).write_bytes(b'\x89PNG\r\n\x1a\n' + struct.pack('>I', 13) + b'IHDR' + struct.pack('>II', 1206, 2622) + bytes(9))
+                manifest[0]['attachments'].append(dict(exportedFileName=filename, suggestedHumanReadableName=name + '_0.png'))
+            frames = inspect_frames(root, manifest, (1206, 2622))
+            self.assertEqual(len(frames), 6)
+            self.assertEqual(len(frames[0]['sha256']), 64)
+            with self.assertRaises(ValueError):
+                inspect_frames(root, manifest, (2064, 2752))
+            with self.assertRaises(ValueError):
+                inspect_frames(root, [{'attachments': manifest[0]['attachments'][:-1]}], (1206, 2622))
+            with self.assertRaises(ValueError):
+                inspect_frames(root, manifest + manifest, (1206, 2622))
+            manifest[0]['attachments'][0]['exportedFileName'] = '../outside.png'
+            with self.assertRaises(ValueError):
+                inspect_frames(root, manifest, (1206, 2622))

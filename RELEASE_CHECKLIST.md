@@ -24,3 +24,10 @@ The app is **not live**. This checklist separates a tested source build from rel
 - Supply/approve real support and privacy-policy destinations and complete privacy/required-reason API review.
 - Configure signing and choose TestFlight/App Store distribution. Do not commit credentials or signing secrets.
 - Record the real distribution URL in the README only after release. Do not mark this checklist complete from a green simulator run alone.
+
+## Candidate capture evidence
+
+- Run the separate Release review captures workflow on the exact reviewed ref; inspect all three device-class artifacts and capture-audit.json files using [the packet](release/STORE_CAPTURE_PACKET.md).
+- Check all six frames visually on iPhone and iPad. Confirm consent, fictional data, legibility, cropping and status bars; approve final captions/assets and all required locales/sizes separately.
+- Capture-only XCTest success is not the full native regression gate. Keep normal portable/native CI and unsigned Release/manifest checks green independently.
+- Native-resolution simulator JPEG candidates are not approved assets, physical-device/VoiceOver acceptance, a signed archive or submission evidence.
