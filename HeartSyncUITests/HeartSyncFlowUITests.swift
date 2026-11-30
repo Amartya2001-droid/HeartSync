@@ -20,9 +20,10 @@ final class HeartSyncFlowUITests: XCTestCase {
             // iPad presents onboarding in a centred sheet. App-edge drags land
             // outside it. Use the frontmost substantial viewport, excluding
             // short horizontal suggestion rows and nested editors.
-            let viewport = app.scrollViews.allElementsBoundByIndex.last(where: {
-                $0.exists && $0.frame.width > 0 && $0.frame.height >= app.frame.height * 0.25
-            })?.frame ?? app.frame
+            let identifier = element.identifier
+            let owner = identifier.isEmpty ? nil : app.descendants(matching: .scrollView)
+                .containing(element.elementType, identifier: identifier).firstMatch
+            let viewport = owner?.exists == true ? owner!.frame : app.frame
             let moveUp = !exists || frame.height == 0 || frame.midY > viewport.midY
             // Keep drags in the viewport margin, away from fields and sliders.
             let origin = app.coordinate(withNormalizedOffset: .zero)
@@ -282,7 +283,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         let begin = app.buttons["onboarding.primary"]
         reveal(begin, in: app)
         begin.tap()
-        app.tabBars.buttons["Home"].tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Home")).firstMatch.tap()
         let start = app.buttons["home.primaryAction"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         XCTAssertTrue(start.label.contains("Start today’s check-in"))
@@ -315,7 +316,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         reveal(summary, in: app)
         screenshot(app, name: "Review-05-Together-conversation-simulator")
         app.navigationBars["Together"].buttons["Done"].tap()
-        app.tabBars.buttons["Moments"].tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Moments")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Moments"].waitForExistence(timeout: 5))
         let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Fictional demo: We took a walk and listened.")).firstMatch
         reveal(saved, in: app)
