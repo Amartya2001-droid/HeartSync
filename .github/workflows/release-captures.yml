@@ -35,6 +35,9 @@ jobs:
           python3 scripts/ci_environment.py verify
           xcrun simctl list devices available -j > devices.json
           python3 scripts/release_captures.py select --profile '${{ matrix.profile }}' --devices devices.json --github-env "$GITHUB_ENV" --selection selection.json
+      - name: Wait for the selected simulator to finish booting
+        timeout-minutes: 5
+        run: xcrun simctl bootstatus "$CAPTURE_SIMULATOR_ID" -b
       - name: Capture only the fictional six-screen sequence (not the regression gate)
         run: |
           set -o pipefail
