@@ -17,13 +17,15 @@ final class HeartSyncFlowUITests: XCTestCase {
             if element.exists && element.isHittable { return }
             let exists = element.exists
             let frame = exists ? element.frame : .zero
-            // iPad presents onboarding in a centred sheet. App-edge drags land
-            // outside it. Use the frontmost substantial viewport, excluding
-            // short horizontal suggestion rows and nested editors.
+            // iPad presents flows in centred sheets. Scope to the target's
+            // scroll view or Form collection, never the background content.
             let identifier = element.identifier
-            let owner = identifier.isEmpty ? nil : app.descendants(matching: .scrollView)
+            let scroll = identifier.isEmpty ? nil : app.descendants(matching: .scrollView)
                 .containing(element.elementType, identifier: identifier).firstMatch
-            let viewport = owner?.exists == true ? owner!.frame : app.frame
+            let form = identifier.isEmpty ? nil : app.descendants(matching: .collectionView)
+                .containing(element.elementType, identifier: identifier).firstMatch
+            let viewport = scroll?.exists == true ? scroll!.frame :
+                (form?.exists == true ? form!.frame : app.frame)
             let moveUp = !exists || frame.height == 0 || frame.midY > viewport.midY
             // Keep drags in the viewport margin, away from fields and sliders.
             let origin = app.coordinate(withNormalizedOffset: .zero)
