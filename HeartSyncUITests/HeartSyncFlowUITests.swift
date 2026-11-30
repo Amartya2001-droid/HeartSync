@@ -115,6 +115,22 @@ final class HeartSyncFlowUITests: XCTestCase {
             app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists
     }
 
+    private func settleProfileAfterNativePicker(in app: XCUIApplication) {
+        XCTAssertEqual(app.state, .runningForeground, "Picker cancellation must return to the running app")
+        // Refresh the foreground accessibility context after the remote Files view.
+        // Some iOS 26 snapshots retain a half-size window after dismissal.
+        app.activate()
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let window = app.windows.firstMatch.frame
+            let application = app.frame
+            return app.navigationBars["Profile"].exists && window.width > 0 &&
+                abs(window.width - application.width) < 1 &&
+                abs(window.height - application.height) < 1
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 15), .completed,
+                       "Profile window geometry must settle after native cancellation: \(app.debugDescription)")
+    }
+
     private func cancelNativePicker(in app: XCUIApplication) {
         XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 30),
                       "A native picker must appear before cancellation")
@@ -142,7 +158,10 @@ final class HeartSyncFlowUITests: XCTestCase {
             let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
             }, object: nil)
-            if XCTWaiter.wait(for: [dismissed], timeout: 10) == .completed { return }
+            if XCTWaiter.wait(for: [dismissed], timeout: 10) == .completed {
+                settleProfileAfterNativePicker(in: app)
+                return
+            }
             screenshot(app, name: "Native-picker-dismissal-attempt-\(attempt)")
             // Some open presentations are full screen: activate the observed Cancel
             // frame directly, avoiding XCTest's invalid accessibility hit point.
@@ -156,7 +175,10 @@ final class HeartSyncFlowUITests: XCTestCase {
                 let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                     !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
                 }, object: nil)
-                if XCTWaiter.wait(for: [closed], timeout: 10) == .completed { return }
+                if XCTWaiter.wait(for: [closed], timeout: 10) == .completed {
+                    settleProfileAfterNativePicker(in: app)
+                    return
+                }
             }
         }
         XCTFail("Native picker must actually dismiss after bounded cancellation gestures: \(app.debugDescription)")
