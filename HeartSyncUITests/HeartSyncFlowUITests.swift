@@ -406,6 +406,11 @@ final class HeartSyncFlowUITests: XCTestCase {
         confirmAlert("Clear all saved moments?", action: "history.confirmClear", in: app)
         let notNow = app.buttons["Not now"]
         XCTAssertTrue(notNow.waitForExistence(timeout: 10))
+        let loadSamples = app.buttons["onboarding.recovery.sample"]
+        revealCapture(loadSamples, viewport: "onboarding.scroll", in: app)
+        loadSamples.tap()
+        confirmAlert("Load fictional sample data?", action: "Cancel", in: app)
+        XCTAssertTrue(notNow.waitForExistence(timeout: 5), "Cancel must stay on the empty-history screen")
         notNow.tap()
         let paste = app.buttons["backup.paste"]
         seekProfile(paste, in: app, upward: false)
