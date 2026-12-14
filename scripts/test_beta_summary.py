@@ -1,4 +1,9 @@
 import io
+from pathlib import Path
+import json
+import subprocess
+import sys
+import tempfile
 from datetime import date
 import unittest
 from beta_summary import FIELDS, read_rows, summarize
@@ -50,3 +55,13 @@ class BetaSummaryTests(unittest.TestCase):
         pack = summarize(rows, as_of=date(2026, 1, 8))['optional_pack']
         self.assertEqual((pack['interested'], pack['answered']), (1, 2))
         self.assertIn('no purchase', pack['note'])
+
+    def test_cli_outputs_only_aggregate_counts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cohort = Path(temp) / 'cohort.csv'
+            cohort.write_text(','.join(FIELDS) + '\nB013,2026-01-01,yes,2026-01-08,yes,yes\n')
+            script = Path(__file__).with_name('beta_summary.py')
+            output = subprocess.check_output([sys.executable, str(script), str(cohort),
+                                              '--as-of', '2026-01-08'], text=True)
+            self.assertNotIn('B013', output)
+            self.assertEqual(json.loads(output)['week_one']['returned'], 1)

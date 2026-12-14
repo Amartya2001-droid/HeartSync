@@ -1,5 +1,8 @@
 """Summarize local, anonymous pilot checklist rows. Never read app backups."""
+import argparse
 import csv
+import json
+from pathlib import Path
 import re
 from datetime import date
 
@@ -74,3 +77,20 @@ def summarize(rows, *, as_of):
                      'returned': sum(row['returned'] for row in observed),
                      'missing_followup': len(eligible) - len(observed)},
     }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('csv', type=Path, help='Private, consented cohort checklist')
+    parser.add_argument('--as-of', required=True, type=date.fromisoformat)
+    args = parser.parse_args()
+    try:
+        with args.csv.open(encoding='utf-8', newline='') as stream:
+            report = summarize(read_rows(stream), as_of=args.as_of)
+    except (ValueError, OSError) as error:
+        parser.exit(1, f'Pilot report unavailable: {error}\n')
+    print(json.dumps(report, indent=2, sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()
