@@ -108,6 +108,16 @@ final class HeartSyncStore: ObservableObject {
         persistState()
     }
 
+    /// Validate and encode a complete candidate before replacing visible or durable state.
+    private func commitState(_ candidate: StoredHeartSyncState) -> Bool {
+        guard !isApplyingState, recoveryMessage == nil,
+              candidate.isValid, let data = try? encoder.encode(candidate) else { return false }
+        apply(candidate)
+        defaults.set(data, forKey: StorageKeys.state)
+        markDataUpdated()
+        return true
+    }
+
     @discardableResult
     private func persistState() -> Bool {
         guard !isApplyingState, recoveryMessage == nil else { return false }
@@ -922,10 +932,10 @@ final class HeartSyncStore: ObservableObject {
             partnerResponse: todayCheckIn?.partnerResponse
         )
 
-        history.removeAll { Calendar.current.isDate($0.date, inSameDayAs: today) }
-        history.insert(newCheckIn, at: 0)
-        persistState()
-        return true
+        var candidate = currentState
+        candidate.history.removeAll { Calendar.current.isDate($0.date, inSameDayAs: today) }
+        candidate.history.append(newCheckIn)
+        return commitState(candidate)
     }
 
     /// Both people use the same device. A second response never replaces the first.

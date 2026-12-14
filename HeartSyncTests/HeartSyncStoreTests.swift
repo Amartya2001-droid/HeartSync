@@ -15,6 +15,15 @@ final class HeartSyncStoreTests: XCTestCase {
         HeartSyncStore(defaults: defaults).resetDemoData()
     }
 
+    func testTodaySaveRejectsInvalidProfileWithoutChangingHistory() {
+        let store = HeartSyncStore(defaults: defaults)
+        let before = store.history
+        store.partner.name = String(repeating: "x", count: 201)
+        XCTAssertFalse(store.submitCheckIn())
+        XCTAssertEqual(store.history, before)
+        XCTAssertEqual(HeartSyncStore(defaults: defaults).history, before)
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)
