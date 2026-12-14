@@ -7,6 +7,7 @@ import re
 import shutil
 import struct
 import subprocess
+import zlib
 from ci_environment import select_simulator
 
 PROFILES = {
@@ -37,6 +38,15 @@ def attachment_records(value):
             yield from attachment_records(child)
 
 
+def png_dimensions(data):
+    if (len(data) < 33 or data[:8] != b'\x89PNG\r\n\x1a\n'
+            or data[8:12] != struct.pack('>I', 13) or data[12:16] != b'IHDR'):
+        raise ValueError('Not a PNG screenshot with a valid IHDR header')
+    if zlib.crc32(data[12:29]) != struct.unpack('>I', data[29:33])[0]:
+        raise ValueError('PNG header checksum mismatch')
+    return struct.unpack('>II', data[16:24])
+
+
 def inspect_frames(directory, manifest, pixels):
     records = list(attachment_records(manifest))
     result = []
@@ -50,9 +60,7 @@ def inspect_frames(directory, manifest, pixels):
         if not source.is_relative_to(root):
             raise ValueError('Attachment escapes exported directory')
         data = source.read_bytes()
-        if len(data) < 33 or data[:8] != b'\x89PNG\r\n\x1a\n' or data[12:16] != b'IHDR':
-            raise ValueError(f'Not a PNG screenshot: {source}')
-        width, height = struct.unpack('>II', data[16:24])
+        width, height = png_dimensions(data)
         if (width, height) != tuple(pixels):
             raise ValueError(f'{frame}: actual {width}x{height}, require native {pixels}; no resizing')
         result.append(dict(frame=frame, source=source.relative_to(root).as_posix(), width=width, height=height,

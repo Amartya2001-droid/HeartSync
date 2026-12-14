@@ -3,7 +3,13 @@ import pathlib
 import struct
 import tempfile
 import unittest
-from release_captures import choose_device, inspect_frames, FRAMES
+import zlib
+from release_captures import choose_device, inspect_frames, png_dimensions, FRAMES
+
+
+def png_header(width=1206, height=2622):
+    chunk = b'IHDR' + struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+    return b'\x89PNG\r\n\x1a\n' + struct.pack('>I', 13) + chunk + struct.pack('>I', zlib.crc32(chunk))
 
 
 class CaptureEvidenceTests(unittest.TestCase):
@@ -24,7 +30,7 @@ class CaptureEvidenceTests(unittest.TestCase):
             manifest = [{'attachments': []}]
             for i, name in enumerate(FRAMES):
                 filename = f'{i}.png'
-                (root / filename).write_bytes(b'\x89PNG\r\n\x1a\n' + struct.pack('>I', 13) + b'IHDR' + struct.pack('>II', 1206, 2622) + bytes(9))
+                (root / filename).write_bytes(png_header())
                 manifest[0]['attachments'].append(dict(exportedFileName=filename, suggestedHumanReadableName=name + '_0.png'))
             frames = inspect_frames(root, manifest, (1206, 2622))
             self.assertEqual(len(frames), 6)
@@ -38,3 +44,11 @@ class CaptureEvidenceTests(unittest.TestCase):
             manifest[0]['attachments'][0]['exportedFileName'] = '../outside.png'
             with self.assertRaises(ValueError):
                 inspect_frames(root, manifest, (1206, 2622))
+
+    def test_rejects_damaged_png_header_even_at_the_right_dimensions(self):
+        data = png_header()
+        self.assertEqual(png_dimensions(data), (1206, 2622))
+        with self.assertRaisesRegex(ValueError, 'checksum'):
+            png_dimensions(data[:-1] + bytes([data[-1] ^ 1]))
+        with self.assertRaisesRegex(ValueError, 'IHDR'):
+            png_dimensions(data[:8] + b'\0' * 4 + data[12:])
