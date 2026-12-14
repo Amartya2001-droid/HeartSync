@@ -9,6 +9,25 @@ LIMITS = {'name': 30, 'subtitle': 30, 'promotional_text': 170, 'description': 40
 URL_FIELDS = ('support_url', 'privacy_policy_url')
 
 
+def public_https(value):
+    if not isinstance(value, str) or any(ord(char) <= 32 for char in value):
+        return False
+    try:
+        parts = urlsplit(value)
+        if parts.scheme != 'https' or parts.username or parts.password or parts.port not in (None, 443):
+            return False
+        hostname = parts.hostname
+    except ValueError:
+        return False
+    if not hostname or not re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}', hostname):
+        return False
+    return not (
+        hostname.endswith(('.invalid', '.example', '.test', '.local', '.localhost'))
+        or hostname in {'example.com', 'example.net', 'example.org'}
+        or hostname.endswith(('.example.com', '.example.net', '.example.org'))
+    )
+
+
 def metadata_blockers(copy):
     blockers = []
     for key, limit in LIMITS.items():
@@ -16,8 +35,8 @@ def metadata_blockers(copy):
         if not isinstance(value, str) or not value.strip() or len(value) > limit:
             blockers.append(f'{key}: provide non-empty copy within {limit} characters.')
     for key in URL_FIELDS:
-        if not copy.get(key):
-            blockers.append(f'{key}: supply a real, approved public URL.')
+        if not public_https(copy.get(key)):
+            blockers.append(f'{key}: supply a real, approved public HTTPS URL (not a placeholder).')
     if copy.get('status') != 'candidate-not-submitted' or copy.get('distribution_url') is not None:
         blockers.append('Candidate metadata must not claim distribution before release.')
     return blockers

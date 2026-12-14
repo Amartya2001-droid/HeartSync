@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 import unittest
-from beta_preflight import metadata_blockers
+from beta_preflight import metadata_blockers, public_https
 
 
 def candidate():
@@ -22,3 +22,11 @@ class BetaPreflightTests(unittest.TestCase):
         blockers = metadata_blockers(data)
         for part in ('name:', 'subtitle:', 'must not claim'):
             self.assertTrue(any(part in row for row in blockers))
+
+    def test_rejects_placeholder_local_and_credential_bearing_destinations(self):
+        for url in ('https://example.com/support', 'https://portal.invalid', 'https://staff.local/',
+                    'https://127.0.0.1', 'http://heartsync.app/support', 'https://name:pw@heartsync.app/',
+                    'https://heartsync.app:broken', 'https://heart sync.app/', 'https://localhost'):
+            with self.subTest(url=url):
+                self.assertFalse(public_https(url))
+        self.assertTrue(public_https('https://support.heartsync.app/docs'))
