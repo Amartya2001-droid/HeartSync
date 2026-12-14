@@ -972,13 +972,9 @@ final class HeartSyncStore: ObservableObject {
             milestone: milestone.trimmingCharacters(in: .whitespacesAndNewlines),
             supportFocus: supportFocus.trimmingCharacters(in: .whitespacesAndNewlines))
         guard recoveryMessage == nil, !candidate.name.isEmpty, HeartSyncValidation.profile(candidate) else { return false }
-        let previous = partner
-        partner = candidate
-        guard persistState() else {
-            partner = previous
-            return false
-        }
-        return true
+        var updated = currentState
+        updated.partner = candidate
+        return commitState(updated)
     }
 
     @discardableResult
@@ -1040,10 +1036,6 @@ final class HeartSyncStore: ObservableObject {
 
         return streak
     }
-
-    private func persistHistory() { persistState() }
-
-    private func persistPartner() { persistState() }
 
     static var demoPresets: [DemoPreset] { HeartSyncSampleData.demoPresets }
 
