@@ -392,7 +392,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         let copied = app.staticTexts["backup.status"]
         seekProfile(copied, in: app, upward: true)
         XCTAssertTrue(copied.waitForExistence(timeout: 5))
-        XCTAssertTrue(copied.label.contains("Backup export copied"), "Confirm copy succeeded before clearing fictional history")
+        XCTAssertTrue(copied.label.hasPrefix("Backup copied on this device."), "Confirm copy succeeded before clearing fictional history")
         let clear = app.buttons["data.clearHistory"]
         seekProfile(clear, in: app, upward: true)
         clear.tap()
