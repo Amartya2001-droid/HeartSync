@@ -108,6 +108,16 @@ final class HeartSyncStore: ObservableObject {
         persistState()
     }
 
+    /// Validate and encode a complete candidate before replacing visible or durable state.
+    private func commitState(_ candidate: StoredHeartSyncState) -> Bool {
+        guard !isApplyingState, recoveryMessage == nil,
+              candidate.isValid, let data = try? encoder.encode(candidate) else { return false }
+        apply(candidate)
+        defaults.set(data, forKey: StorageKeys.state)
+        markDataUpdated()
+        return true
+    }
+
     @discardableResult
     private func persistState() -> Bool {
         guard !isApplyingState, recoveryMessage == nil else { return false }
@@ -256,14 +266,14 @@ final class HeartSyncStore: ObservableObject {
         }
 
         if snapshot.relationshipPulse >= 4 && snapshot.streakDays >= 3 {
-            return "This week looks steady. Consistency is doing the work, and the relationship is benefiting from small intentional moments."
+            return "You recorded several days with higher connection this week. Ask each other what helped."
         }
 
         if snapshot.relationshipPulse <= 3 {
-            return "Connection has been softer this week. The app should frame this as awareness, not failure, and point the couple toward one practical reset."
+            return "Your recorded connection ratings were lower this week. If you both want to talk, try starting with one small thing that would help."
         }
 
-        return "You are in a rebuilding zone. Keep the streak alive and optimize for honesty over perfectly positive check-ins."
+        return "Your ratings capture the days you checked in. Use them to start a conversation, not to grade your relationship."
     }
 
     var connectionTrendTitle: String {
@@ -433,7 +443,7 @@ final class HeartSyncStore: ObservableObject {
     }
 
     var weeklySummaryText: String {
-        let latestMoment = weeklyEntries.last.flatMap { $0.note.isEmpty ? nil : $0.note } ?? "No reflection captured in this seven-day period."
+        let latestMoment = weeklyEntries.reversed().first(where: { !$0.note.isEmpty })?.note ?? "No reflection captured in this seven-day period."
 
         return """
         \(weeklySummaryTitle)
@@ -742,20 +752,22 @@ final class HeartSyncStore: ObservableObject {
 
         Version: \(appVersion) (\(buildNumber))
         Bundle ID: \(bundleIdentifier)
-        Release track: Local-first single-user iOS app
+        Release track: Local-first, shared-device couples iOS app
 
         Included today:
-        - Daily check-ins with local persistence
+        - Two same-device perspectives, with consent before saving the partner response
         - Dashboard pulse, trends, ritual plan, and weekly summary
         - Searchable, sortable, shareable moments history
-        - Backup export plus pasted backup restore
+        - Readable JSON file/clipboard backups, verification, and explicit restore confirmation
         - Presenter/demo handoff tools
-        - Store-level XCTest coverage
+        - Store and simulator workflow tests
 
         Not included:
         - Accounts or cloud sync
         - Notifications
-        - Analytics or CI/CD
+        - Developer analytics or tracking
+
+        Simulator results are not physical-device approval or evidence of release.
         """
     }
 
@@ -789,43 +801,51 @@ final class HeartSyncStore: ObservableObject {
         saveDraft()
     }
 
+    private func copyOnThisDevice(_ text: String) {
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true])
+    }
+
     func copyWeeklySummaryToClipboard() {
-        UIPasteboard.general.string = weeklySummaryText
+        copyOnThisDevice(weeklySummaryText)
     }
 
     func copyPresenterTalkTrackToClipboard() {
-        UIPasteboard.general.string = presenterTalkTrack
+        copyOnThisDevice(presenterTalkTrack)
     }
 
     func copyLatestMomentToClipboard() {
-        UIPasteboard.general.string = latestMomentText
+        copyOnThisDevice(latestMomentText)
     }
 
     func copyFullHistoryToClipboard() {
-        UIPasteboard.general.string = fullHistoryText
+        copyOnThisDevice(fullHistoryText)
     }
 
     func copyCurrentScenarioToClipboard() {
-        UIPasteboard.general.string = currentScenarioText
+        copyOnThisDevice(currentScenarioText)
     }
 
     @discardableResult
     func copyBackupExportToClipboard() -> Bool {
-        guard recoveryMessage == nil, currentState.isValid else { return false }
-        UIPasteboard.general.string = backupExportText
+        guard let backup = prepareBackupFile(),
+              let text = String(data: backup.data, encoding: .utf8) else { return false }
+        copyOnThisDevice(text)
         markBackupExported()
         return true
     }
 
     func copyReleaseSummaryToClipboard(appVersion: String, buildNumber: String, bundleIdentifier: String) {
-        UIPasteboard.general.string = releaseSummaryText(
+        copyOnThisDevice(releaseSummaryText(
             appVersion: appVersion,
             buildNumber: buildNumber,
             bundleIdentifier: bundleIdentifier
-        )
+        ))
     }
 
     func backupPreviewSummary(for text: String) -> String {
+        guard text.utf8.count <= HeartSyncBackupDocument.maximumByteCount else {
+            return "The pasted backup is over 5 MB. Nothing was changed."
+        }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return "Paste a HeartSync backup JSON export here to preview what will be restored."
@@ -835,7 +855,8 @@ final class HeartSyncStore: ObservableObject {
             return "The pasted text does not look like a valid HeartSync backup yet."
         }
 
-        let latestLabel = payload.history.first.map { dateContextLabel(for: $0.date) } ?? "No saved moments"
+        let latestLabel = payload.history.max(by: { $0.date < $1.date })
+            .map { dateContextLabel(for: $0.date) } ?? "No saved moments"
         return """
         Backup preview
         Partner: \(payload.partner.name)
@@ -847,6 +868,10 @@ final class HeartSyncStore: ObservableObject {
     }
 
     func restoreFromBackupText(_ text: String) -> BackupRestoreResult {
+        guard text.utf8.count <= HeartSyncBackupDocument.maximumByteCount else {
+            return BackupRestoreResult(title: "Backup could not be restored",
+                detail: "The pasted backup is over 5 MB. Nothing was changed.", isSuccess: false)
+        }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return BackupRestoreResult(
@@ -881,23 +906,17 @@ final class HeartSyncStore: ObservableObject {
 
     func loadTodayCheckInIntoDraft() {
         guard let todayCheckIn else { return }
-        todayEnergy = Double(todayCheckIn.energy)
-        todayConnection = Double(todayCheckIn.connection)
-        todayNote = todayCheckIn.note
-        todayIntention = todayCheckIn.intention
-        saveDraft()
+        var candidate = currentState
+        candidate.draft = CheckInDraft(energy: Double(todayCheckIn.energy),
+            connection: Double(todayCheckIn.connection), note: todayCheckIn.note, intention: todayCheckIn.intention)
+        _ = commitState(candidate)
     }
 
     @discardableResult
     func clearDraft() -> Bool {
-        guard recoveryMessage == nil else { return false }
-        isApplyingState = true
-        todayEnergy = 3
-        todayConnection = 3
-        todayNote = ""
-        todayIntention = ""
-        isApplyingState = false
-        return persistState()
+        var candidate = currentState
+        candidate.draft = CheckInDraft()
+        return commitState(candidate)
     }
 
     func restoreDefaultIntention() {
@@ -913,19 +932,21 @@ final class HeartSyncStore: ObservableObject {
     func submitCheckIn() -> Bool {
         guard recoveryMessage == nil, HeartSyncValidation.draft(currentState.draft) else { return false }
         let today = Calendar.current.startOfDay(for: .now)
+        let previous = todayCheckIn
         let newCheckIn = DailyCheckIn(
-            date: today,
+            id: previous?.id ?? UUID(),
+            date: previous?.date ?? today,
             energy: Int(todayEnergy.rounded()),
             connection: Int(todayConnection.rounded()),
             note: todayNote.trimmingCharacters(in: .whitespacesAndNewlines),
             intention: todayIntention.trimmingCharacters(in: .whitespacesAndNewlines),
-            partnerResponse: todayCheckIn?.partnerResponse
+            partnerResponse: previous?.partnerResponse
         )
 
-        history.removeAll { Calendar.current.isDate($0.date, inSameDayAs: today) }
-        history.insert(newCheckIn, at: 0)
-        persistState()
-        return true
+        var candidate = currentState
+        candidate.history.removeAll { Calendar.current.isDate($0.date, inSameDayAs: today) }
+        candidate.history.append(newCheckIn)
+        return commitState(candidate)
     }
 
     /// Both people use the same device. A second response never replaces the first.
@@ -933,19 +954,24 @@ final class HeartSyncStore: ObservableObject {
     func submitPartnerCheckIn(energy: Int, connection: Int, note: String, intention: String) -> Bool {
         guard recoveryMessage == nil, (1...5).contains(energy), (1...5).contains(connection),
               let index = history.firstIndex(where: { Calendar.current.isDateInToday($0.date) }) else { return false }
-        history[index].partnerResponse = PartnerCheckIn(
+        var candidate = currentState
+        candidate.history[index].partnerResponse = PartnerCheckIn(
             energy: energy, connection: connection,
             note: String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000)),
             intention: String(intention.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
         )
-        persistHistory()
-        return true
+        return commitState(candidate)
     }
 
-    func deleteCheckIns(at offsets: IndexSet, from entries: [DailyCheckIn]) {
-        let idsToDelete = offsets.map { entries[$0].id }
-        history.removeAll { idsToDelete.contains($0.id) }
-        persistHistory()
+    @discardableResult
+    func deleteCheckIns(at offsets: IndexSet, from entries: [DailyCheckIn]) -> Bool {
+        guard !offsets.isEmpty, offsets.allSatisfy({ entries.indices.contains($0) }) else { return false }
+        let ids = Set(offsets.map { entries[$0].id })
+        var candidate = currentState
+        guard ids.isSubset(of: Set(candidate.history.map(\.id))) else { return false }
+        candidate.history.removeAll { ids.contains($0.id) }
+        if candidate.history.isEmpty { candidate.containsSampleData = false }
+        return commitState(candidate)
     }
 
     @discardableResult
@@ -955,13 +981,9 @@ final class HeartSyncStore: ObservableObject {
             milestone: milestone.trimmingCharacters(in: .whitespacesAndNewlines),
             supportFocus: supportFocus.trimmingCharacters(in: .whitespacesAndNewlines))
         guard recoveryMessage == nil, !candidate.name.isEmpty, HeartSyncValidation.profile(candidate) else { return false }
-        let previous = partner
-        partner = candidate
-        guard persistState() else {
-            partner = previous
-            return false
-        }
-        return true
+        var updated = currentState
+        updated.partner = candidate
+        return commitState(updated)
     }
 
     @discardableResult
@@ -972,9 +994,8 @@ final class HeartSyncStore: ObservableObject {
     @discardableResult
     func resetDemoData() -> Bool {
         guard recoveryMessage == nil else { return false }
-        apply(StoredHeartSyncState(partner: HeartSyncSampleData.partner, history: HeartSyncSampleData.history,
+        return commitState(StoredHeartSyncState(partner: HeartSyncSampleData.partner, history: HeartSyncSampleData.history,
             draft: CheckInDraft(energy: 4, connection: 5, note: "", intention: defaultIntentionText), containsSampleData: true))
-        return persistState()
     }
 
     @discardableResult
@@ -983,9 +1004,7 @@ final class HeartSyncStore: ObservableObject {
         var cleared = currentState
         cleared.containsSampleData = false
         cleared.history = []
-        guard cleared.isValid else { return false }
-        apply(cleared)
-        return persistState()
+        return commitState(cleared)
     }
 
     private func markDataUpdated() {
@@ -1023,10 +1042,6 @@ final class HeartSyncStore: ObservableObject {
 
         return streak
     }
-
-    private func persistHistory() { persistState() }
-
-    private func persistPartner() { persistState() }
 
     static var demoPresets: [DemoPreset] { HeartSyncSampleData.demoPresets }
 

@@ -17,6 +17,20 @@ The app is **not live**. This checklist separates a tested source build from rel
 - Check VoiceOver reading order and consent, Dynamic Type, small-phone/iPad and landscape layouts beyond the focused CI assertions.
 - Review local persistence and both-response JSON backups on device; store a backup safely before destructive tests.
 
+## Candidate metadata and build identity
+
+Run from the repo root:
+
+```sh
+python3 scripts/beta_preflight.py
+```
+
+The current unpublished candidate should report missing support and privacy URLs.
+Once approved, compare the exact app in the reviewed Release archive to the intended
+bundle ID, version and build using `--bundle`, `--bundle-id`, `--version` and `--build`
+together. An identity match does not check a signature. Open the URLs independently,
+review the privacy answers, and complete signing, device review and distribution separately.
+
 ## Distribution decisions — pending Amartya
 
 - Confirm bundle registration, developer team, provisioning and final version/build numbers.

@@ -5,6 +5,9 @@ struct JournalView: View {
     @EnvironmentObject private var store: HeartSyncStore
     @State private var selectedFilter: JournalFilter = .all
     @State private var searchText = ""
+    @State private var deletionFailed = false
+    @State private var pendingDeletion: [DailyCheckIn] = []
+    @State private var confirmingDeletion = false
     @State private var sortOrder: JournalSortOrder = .newestFirst
 
     var body: some View {
@@ -182,7 +185,9 @@ struct JournalView: View {
                             .accessibilityValue(momentAccessibilityText(for: item))
                         }
                         .onDelete { offsets in
-                            store.deleteCheckIns(at: offsets, from: filteredHistory)
+                            let shown = filteredHistory
+                            pendingDeletion = offsets.compactMap { shown.indices.contains($0) ? shown[$0] : nil }
+                            confirmingDeletion = !pendingDeletion.isEmpty
                         }
                     }
                 }
@@ -191,6 +196,21 @@ struct JournalView: View {
             .background(HeartSyncTheme.background.ignoresSafeArea())
             .navigationTitle("Moments")
             .searchable(text: $searchText, prompt: "Search notes or intentions")
+            .confirmationDialog("Delete selected moments?", isPresented: $confirmingDeletion, titleVisibility: .visible) {
+                Button("Delete moments", role: .destructive) {
+                    let confirmed = pendingDeletion
+                    pendingDeletion = []
+                    deletionFailed = !store.deleteCheckIns(at: IndexSet(integersIn: confirmed.indices), from: confirmed)
+                }
+                Button("Cancel", role: .cancel) { pendingDeletion = [] }
+            } message: {
+                Text("Saved responses from both people will be removed from the selected moments. Existing backup files will not change.")
+            }
+            .alert("Could not delete the selected moments", isPresented: $deletionFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Nothing was removed. Check your current draft or review recovery in Profile, then try again.")
+            }
         }
     }
 

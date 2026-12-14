@@ -15,6 +15,102 @@ final class HeartSyncStoreTests: XCTestCase {
         HeartSyncStore(defaults: defaults).resetDemoData()
     }
 
+    func testTodaySaveRejectsInvalidProfileWithoutChangingHistory() {
+        let store = HeartSyncStore(defaults: defaults)
+        let before = store.history
+        store.partner.name = String(repeating: "x", count: 201)
+        XCTAssertFalse(store.submitCheckIn())
+        XCTAssertEqual(store.history, before)
+        XCTAssertEqual(HeartSyncStore(defaults: defaults).history, before)
+    }
+
+    func testEditingTodayKeepsTheOriginalMomentIdentity() throws {
+        let store = HeartSyncStore(defaults: defaults)
+        XCTAssertTrue(store.submitCheckIn())
+        let before = try XCTUnwrap(store.todayCheckIn)
+        store.todayNote = "Edited reflection."
+        XCTAssertTrue(store.submitCheckIn())
+        XCTAssertEqual(store.todayCheckIn?.id, before.id)
+        XCTAssertEqual(store.todayCheckIn?.date, before.date)
+        XCTAssertEqual(store.todayCheckIn?.note, "Edited reflection.")
+    }
+
+    func testPartnerSaveFailureNeverPretendsTheSecondResponseWasSaved() {
+        let store = HeartSyncStore(defaults: defaults)
+        XCTAssertTrue(store.submitCheckIn())
+        let before = store.history
+        store.todayNote = String(repeating: "x", count: 2001)
+        XCTAssertFalse(store.submitPartnerCheckIn(energy: 3, connection: 4, note: "", intention: ""))
+        XCTAssertEqual(store.history, before)
+        XCTAssertEqual(HeartSyncStore(defaults: defaults).history, before)
+    }
+
+    func testDeletingMomentsChecksOffsetsAndLeavesInvalidStateUntouched() {
+        let store = HeartSyncStore(defaults: defaults)
+        let before = store.history
+        XCTAssertFalse(store.deleteCheckIns(at: IndexSet(integer: before.count), from: before))
+        XCTAssertEqual(store.history, before)
+        store.todayNote = String(repeating: "x", count: 2001)
+        XCTAssertFalse(store.deleteCheckIns(at: IndexSet(integer: 0), from: before))
+        XCTAssertEqual(store.history, before)
+    }
+
+    func testReopeningASavedMomentReplacesAnInvalidDraftAsOneSnapshot() {
+        let store = HeartSyncStore(defaults: defaults)
+        store.todayNote = "Saved reflection."
+        XCTAssertTrue(store.submitCheckIn())
+        store.todayNote = String(repeating: "x", count: 2001)
+        store.loadTodayCheckInIntoDraft()
+        XCTAssertEqual(store.todayNote, "Saved reflection.")
+        XCTAssertEqual(HeartSyncStore(defaults: defaults).todayNote, "Saved reflection.")
+    }
+
+    func testClearDraftDoesNotDiscardTextWhenFullStateCannotBeSaved() {
+        let store = HeartSyncStore(defaults: defaults)
+        store.todayNote = "Keep this if the reset cannot save."
+        store.partner.name = String(repeating: "x", count: 201)
+        XCTAssertFalse(store.clearDraft())
+        XCTAssertEqual(store.todayNote, "Keep this if the reset cannot save.")
+    }
+
+    func testBackupPreviewLatestMomentDoesNotDependOnJSONOrder() throws {
+        let store = HeartSyncStore(defaults: defaults)
+        let data = Data(store.backupExportText.utf8)
+        var payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let history = try XCTUnwrap(payload["history"] as? [[String: Any]])
+        XCTAssertGreaterThan(history.count, 1)
+        payload["history"] = Array(history.reversed())
+        let reordered = try JSONSerialization.data(withJSONObject: payload)
+        let text = try XCTUnwrap(String(data: reordered, encoding: .utf8))
+        XCTAssertEqual(store.backupPreviewSummary(for: text), store.backupPreviewSummary(for: store.backupExportText))
+    }
+
+    func testWeeklySummaryUsesLatestRecordedReflectionEvenWithoutATodayEntry() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: today))
+        let store = HeartSyncStore(defaults: defaults)
+        let data = Data(store.backupExportText.utf8)
+        var payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        payload["history"] = [[
+            "id": UUID().uuidString, "date": ISO8601DateFormatter().string(from: yesterday),
+            "energy": 3, "connection": 4, "note": "Yesterday’s recorded reflection.", "intention": ""
+        ]]
+        let serialized = try JSONSerialization.data(withJSONObject: payload)
+        XCTAssertTrue(store.restoreFromBackupText(String(decoding: serialized, as: UTF8.self)).isSuccess)
+        XCTAssertTrue(store.weeklySummaryText.contains("Yesterday’s recorded reflection."))
+    }
+
+    func testWhitespaceCannotBypassThePastedBackupSizeLimit() {
+        let store = HeartSyncStore(defaults: defaults)
+        let before = store.history
+        let tooLarge = store.backupExportText + String(repeating: " ", count: HeartSyncBackupDocument.maximumByteCount)
+        XCTAssertFalse(store.canReviewBackupText(tooLarge))
+        XCTAssertTrue(store.backupPreviewSummary(for: tooLarge).contains("over 5 MB"))
+        XCTAssertFalse(store.restoreFromBackupText(tooLarge).isSuccess)
+        XCTAssertEqual(store.history, before)
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)
