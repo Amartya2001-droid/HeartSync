@@ -14,6 +14,23 @@ Run the shared `HeartSync` scheme with `xcodebuild test` (the README has the com
 
 CI artifacts: `ios-test-results` contains the xcresult bundle and exported attachment manifest; `simulator-review-screenshots` contains PNG captures. A passing test is evidence for its assertions, not blanket accessibility or release approval.
 
+## Physical iPhone acceptance notes
+
+Record app build, iOS version, device model, locale and text size without
+participant details. Use a dedicated install and fictional entries. For each test,
+record pass/fail/not run; simulator evidence does not fill in a device result.
+
+- Turn on VoiceOver before opening the app. Reach and activate the first check-in,
+  adjust both ratings, enter a note, then reach the Save action in swipe order.
+- On the partner handoff, confirm the shared-device disclosure is read before opting
+  in and that saving remains unavailable until consent is given.
+- Test a paired backup in local Files, then independently test one approved external
+  provider. Verify without restoring; cancel once and confirm nothing was replaced.
+- Swipe to delete a fictional Moment, cancel, then reopen and confirm removal only
+  after the destructive confirmation. Relaunch to confirm persistence.
+- Repeat primary navigation at the largest accessibility text size and check that
+  the keyboard, safe areas and iPad layout do not hide essential actions.
+
 ## Short demo / acceptance pass
 
 1. Use a clean install or a separate simulator. Real installs start empty. Onboarding → Start checking in → enter your ratings, reflection and intention → Save → Continue together.
