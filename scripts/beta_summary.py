@@ -54,3 +54,20 @@ def parse_observation(row, number):
     if followup and returned is None:
         raise ValueError(f'Row {number}: record whether the pair returned.')
     return dict(start=start, followup=followup, unassisted=unassisted, returned=returned, interest=interest)
+
+
+def summarize(rows, *, as_of):
+    """Count independently observed signals; never infer wins from missing follow-ups."""
+    for row in rows:
+        if row['start'] > as_of or (row['followup'] and row['followup'] > as_of):
+            raise ValueError('Observations cannot be later than the report date.')
+    completed = sum(row['unassisted'] for row in rows)
+    eligible = [row for row in rows if (as_of - row['start']).days >= 7]
+    # At least a full week must have elapsed before asking whether a return happened on days 1–7.
+    observed = [row for row in eligible if row['followup'] and (row['followup'] - row['start']).days >= 7]
+    return {
+        'first_session': {'completed_unassisted': completed, 'observed': len(rows)},
+        'week_one': {'eligible': len(eligible), 'observed': len(observed),
+                     'returned': sum(row['returned'] for row in observed),
+                     'missing_followup': len(eligible) - len(observed)},
+    }

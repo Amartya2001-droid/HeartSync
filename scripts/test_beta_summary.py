@@ -1,6 +1,7 @@
 import io
+from datetime import date
 import unittest
-from beta_summary import FIELDS, read_rows
+from beta_summary import FIELDS, read_rows, summarize
 
 
 def parse(*rows):
@@ -30,3 +31,14 @@ class BetaSummaryTests(unittest.TestCase):
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                 parse(row)
+
+    def test_retention_uses_mature_observed_pairs_not_enrolled_pairs(self):
+        rows = parse('B001,2026-01-01,yes,2026-01-08,yes,',
+                     'B002,2026-01-01,yes,2026-01-08,no,',
+                     'B003,2026-01-01,no,2026-01-03,no,',
+                     'B004,2026-01-07,no,,,')
+        result = summarize(rows, as_of=date(2026, 1, 8))
+        self.assertEqual(result['first_session'], {'completed_unassisted': 2, 'observed': 4})
+        self.assertEqual(result['week_one'], {'eligible': 3, 'observed': 2, 'returned': 1, 'missing_followup': 1})
+        with self.assertRaisesRegex(ValueError, 'later'):
+            summarize(rows, as_of=date(2026, 1, 7))
