@@ -65,6 +65,14 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertEqual(HeartSyncStore(defaults: defaults).todayNote, "Saved reflection.")
     }
 
+    func testClearDraftDoesNotDiscardTextWhenFullStateCannotBeSaved() {
+        let store = HeartSyncStore(defaults: defaults)
+        store.todayNote = "Keep this if the reset cannot save."
+        store.partner.name = String(repeating: "x", count: 201)
+        XCTAssertFalse(store.clearDraft())
+        XCTAssertEqual(store.todayNote, "Keep this if the reset cannot save.")
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)

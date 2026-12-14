@@ -899,14 +899,9 @@ final class HeartSyncStore: ObservableObject {
 
     @discardableResult
     func clearDraft() -> Bool {
-        guard recoveryMessage == nil else { return false }
-        isApplyingState = true
-        todayEnergy = 3
-        todayConnection = 3
-        todayNote = ""
-        todayIntention = ""
-        isApplyingState = false
-        return persistState()
+        var candidate = currentState
+        candidate.draft = CheckInDraft()
+        return commitState(candidate)
     }
 
     func restoreDefaultIntention() {
