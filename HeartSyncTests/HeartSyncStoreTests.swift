@@ -35,6 +35,16 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertEqual(store.todayCheckIn?.note, "Edited reflection.")
     }
 
+    func testPartnerSaveFailureNeverPretendsTheSecondResponseWasSaved() {
+        let store = HeartSyncStore(defaults: defaults)
+        XCTAssertTrue(store.submitCheckIn())
+        let before = store.history
+        store.todayNote = String(repeating: "x", count: 2001)
+        XCTAssertFalse(store.submitPartnerCheckIn(energy: 3, connection: 4, note: "", intention: ""))
+        XCTAssertEqual(store.history, before)
+        XCTAssertEqual(HeartSyncStore(defaults: defaults).history, before)
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)

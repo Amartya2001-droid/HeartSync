@@ -945,13 +945,13 @@ final class HeartSyncStore: ObservableObject {
     func submitPartnerCheckIn(energy: Int, connection: Int, note: String, intention: String) -> Bool {
         guard recoveryMessage == nil, (1...5).contains(energy), (1...5).contains(connection),
               let index = history.firstIndex(where: { Calendar.current.isDateInToday($0.date) }) else { return false }
-        history[index].partnerResponse = PartnerCheckIn(
+        var candidate = currentState
+        candidate.history[index].partnerResponse = PartnerCheckIn(
             energy: energy, connection: connection,
             note: String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000)),
             intention: String(intention.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
         )
-        persistHistory()
-        return true
+        return commitState(candidate)
     }
 
     func deleteCheckIns(at offsets: IndexSet, from entries: [DailyCheckIn]) {
