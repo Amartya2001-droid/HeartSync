@@ -923,13 +923,15 @@ final class HeartSyncStore: ObservableObject {
     func submitCheckIn() -> Bool {
         guard recoveryMessage == nil, HeartSyncValidation.draft(currentState.draft) else { return false }
         let today = Calendar.current.startOfDay(for: .now)
+        let previous = todayCheckIn
         let newCheckIn = DailyCheckIn(
-            date: today,
+            id: previous?.id ?? UUID(),
+            date: previous?.date ?? today,
             energy: Int(todayEnergy.rounded()),
             connection: Int(todayConnection.rounded()),
             note: todayNote.trimmingCharacters(in: .whitespacesAndNewlines),
             intention: todayIntention.trimmingCharacters(in: .whitespacesAndNewlines),
-            partnerResponse: todayCheckIn?.partnerResponse
+            partnerResponse: previous?.partnerResponse
         )
 
         var candidate = currentState

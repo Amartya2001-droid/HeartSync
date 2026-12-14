@@ -24,6 +24,17 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertEqual(HeartSyncStore(defaults: defaults).history, before)
     }
 
+    func testEditingTodayKeepsTheOriginalMomentIdentity() throws {
+        let store = HeartSyncStore(defaults: defaults)
+        XCTAssertTrue(store.submitCheckIn())
+        let before = try XCTUnwrap(store.todayCheckIn)
+        store.todayNote = "Edited reflection."
+        XCTAssertTrue(store.submitCheckIn())
+        XCTAssertEqual(store.todayCheckIn?.id, before.id)
+        XCTAssertEqual(store.todayCheckIn?.date, before.date)
+        XCTAssertEqual(store.todayCheckIn?.note, "Edited reflection.")
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)
