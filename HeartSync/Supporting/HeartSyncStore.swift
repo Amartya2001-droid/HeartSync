@@ -821,8 +821,9 @@ final class HeartSyncStore: ObservableObject {
 
     @discardableResult
     func copyBackupExportToClipboard() -> Bool {
-        guard recoveryMessage == nil, currentState.isValid else { return false }
-        UIPasteboard.general.string = backupExportText
+        guard let backup = prepareBackupFile(),
+              let text = String(data: backup.data, encoding: .utf8) else { return false }
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true])
         markBackupExported()
         return true
     }
