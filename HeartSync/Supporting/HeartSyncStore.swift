@@ -845,7 +845,8 @@ final class HeartSyncStore: ObservableObject {
             return "The pasted text does not look like a valid HeartSync backup yet."
         }
 
-        let latestLabel = payload.history.first.map { dateContextLabel(for: $0.date) } ?? "No saved moments"
+        let latestLabel = payload.history.max(by: { $0.date < $1.date })
+            .map { dateContextLabel(for: $0.date) } ?? "No saved moments"
         return """
         Backup preview
         Partner: \(payload.partner.name)

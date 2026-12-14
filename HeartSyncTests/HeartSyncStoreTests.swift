@@ -73,6 +73,18 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertEqual(store.todayNote, "Keep this if the reset cannot save.")
     }
 
+    func testBackupPreviewLatestMomentDoesNotDependOnJSONOrder() throws {
+        let store = HeartSyncStore(defaults: defaults)
+        let data = Data(store.backupExportText.utf8)
+        var payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let history = try XCTUnwrap(payload["history"] as? [[String: Any]])
+        XCTAssertGreaterThan(history.count, 1)
+        payload["history"] = Array(history.reversed())
+        let reordered = try JSONSerialization.data(withJSONObject: payload)
+        let text = try XCTUnwrap(String(data: reordered, encoding: .utf8))
+        XCTAssertEqual(store.backupPreviewSummary(for: text), store.backupPreviewSummary(for: store.backupExportText))
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)
