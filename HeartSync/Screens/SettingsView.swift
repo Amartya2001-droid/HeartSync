@@ -233,7 +233,7 @@ struct SettingsView: View {
                     }
 
                     Button {
-                        backupCopyMessage = store.copyBackupExportToClipboard() ? "Backup export copied. Store it somewhere safe; the clipboard is not a permanent backup." : "Backup was not copied. Resolve data recovery or invalid draft values first."
+                        backupCopyMessage = store.copyBackupExportToClipboard() ? "Backup copied on this device. It contains both responses. Save a file for a durable backup." : "Backup was not copied. Resolve data recovery or invalid draft values and keep the backup within 5 MB."
                     } label: {
                         Label("Copy backup export (JSON)", systemImage: "externaldrive")
                     }
