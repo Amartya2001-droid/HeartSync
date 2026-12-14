@@ -891,11 +891,10 @@ final class HeartSyncStore: ObservableObject {
 
     func loadTodayCheckInIntoDraft() {
         guard let todayCheckIn else { return }
-        todayEnergy = Double(todayCheckIn.energy)
-        todayConnection = Double(todayCheckIn.connection)
-        todayNote = todayCheckIn.note
-        todayIntention = todayCheckIn.intention
-        saveDraft()
+        var candidate = currentState
+        candidate.draft = CheckInDraft(energy: Double(todayCheckIn.energy),
+            connection: Double(todayCheckIn.connection), note: todayCheckIn.note, intention: todayCheckIn.intention)
+        _ = commitState(candidate)
     }
 
     @discardableResult

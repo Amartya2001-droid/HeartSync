@@ -55,6 +55,16 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertEqual(store.history, before)
     }
 
+    func testReopeningASavedMomentReplacesAnInvalidDraftAsOneSnapshot() {
+        let store = HeartSyncStore(defaults: defaults)
+        store.todayNote = "Saved reflection."
+        XCTAssertTrue(store.submitCheckIn())
+        store.todayNote = String(repeating: "x", count: 2001)
+        store.loadTodayCheckInIntoDraft()
+        XCTAssertEqual(store.todayNote, "Saved reflection.")
+        XCTAssertEqual(HeartSyncStore(defaults: defaults).todayNote, "Saved reflection.")
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)
