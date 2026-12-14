@@ -266,14 +266,14 @@ final class HeartSyncStore: ObservableObject {
         }
 
         if snapshot.relationshipPulse >= 4 && snapshot.streakDays >= 3 {
-            return "This week looks steady. Consistency is doing the work, and the relationship is benefiting from small intentional moments."
+            return "You recorded several days with higher connection this week. Ask each other what helped."
         }
 
         if snapshot.relationshipPulse <= 3 {
-            return "Connection has been softer this week. The app should frame this as awareness, not failure, and point the couple toward one practical reset."
+            return "Your recorded connection ratings were lower this week. If you both want to talk, try starting with one small thing that would help."
         }
 
-        return "You are in a rebuilding zone. Keep the streak alive and optimize for honesty over perfectly positive check-ins."
+        return "Your ratings capture the days you checked in. Use them to start a conversation, not to grade your relationship."
     }
 
     var connectionTrendTitle: String {
