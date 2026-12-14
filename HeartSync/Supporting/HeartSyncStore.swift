@@ -801,41 +801,45 @@ final class HeartSyncStore: ObservableObject {
         saveDraft()
     }
 
+    private func copyOnThisDevice(_ text: String) {
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true])
+    }
+
     func copyWeeklySummaryToClipboard() {
-        UIPasteboard.general.string = weeklySummaryText
+        copyOnThisDevice(weeklySummaryText)
     }
 
     func copyPresenterTalkTrackToClipboard() {
-        UIPasteboard.general.string = presenterTalkTrack
+        copyOnThisDevice(presenterTalkTrack)
     }
 
     func copyLatestMomentToClipboard() {
-        UIPasteboard.general.string = latestMomentText
+        copyOnThisDevice(latestMomentText)
     }
 
     func copyFullHistoryToClipboard() {
-        UIPasteboard.general.string = fullHistoryText
+        copyOnThisDevice(fullHistoryText)
     }
 
     func copyCurrentScenarioToClipboard() {
-        UIPasteboard.general.string = currentScenarioText
+        copyOnThisDevice(currentScenarioText)
     }
 
     @discardableResult
     func copyBackupExportToClipboard() -> Bool {
         guard let backup = prepareBackupFile(),
               let text = String(data: backup.data, encoding: .utf8) else { return false }
-        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true])
+        copyOnThisDevice(text)
         markBackupExported()
         return true
     }
 
     func copyReleaseSummaryToClipboard(appVersion: String, buildNumber: String, bundleIdentifier: String) {
-        UIPasteboard.general.string = releaseSummaryText(
+        copyOnThisDevice(releaseSummaryText(
             appVersion: appVersion,
             buildNumber: buildNumber,
             bundleIdentifier: bundleIdentifier
-        )
+        ))
     }
 
     func backupPreviewSummary(for text: String) -> String {
