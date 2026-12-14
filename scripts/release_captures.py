@@ -110,6 +110,35 @@ def write_packet(staging, attachments, frames, source_commit, selection, profile
     return audit
 
 
+def verify_packet(packet, expected_commit, profile):
+    audit = json.loads((packet / 'capture-audit.json').read_text())
+    if audit.get('status') != 'simulator-candidate-not-approved':
+        raise ValueError('Unexpected capture evidence status')
+    if audit.get('source_commit') != expected_commit:
+        raise ValueError('Packet is for a different source commit')
+    config = PROFILES[profile]
+    selection = audit.get('selection', {})
+    if selection.get('profile') != profile or selection.get('device') not in config['names']:
+        raise ValueError('Packet has the wrong simulator class')
+    frames = audit.get('frames', [])
+    if [record.get('frame') for record in frames] != FRAMES:
+        raise ValueError('Packet must list all six frames in order')
+    for record in frames:
+        frame = record['frame']
+        original = (packet / (frame + '.png')).read_bytes()
+        if png_dimensions(original) != config['pixels'] or (record.get('width'), record.get('height')) != config['pixels']:
+            raise ValueError(f'{frame}: native dimensions do not match')
+        if record.get('candidate') != frame + '.jpg':
+            raise ValueError(f'{frame}: unexpected JPEG filename')
+        candidate = (packet / (frame + '.jpg')).read_bytes()
+        if not candidate.startswith(b'\xff\xd8') or not candidate.endswith(b'\xff\xd9'):
+            raise ValueError(f'{frame}: invalid JPEG envelope')
+        for data, key in [(original, 'sha256'), (candidate, 'candidate_sha256')]:
+            if hashlib.sha256(data).hexdigest() != record.get(key):
+                raise ValueError(f'{frame}: hash mismatch')
+    return audit
+
+
 def require_package_options(parser, args):
     missing = [name for name in ('attachments', 'output', 'commit') if not getattr(args, name)]
     if missing:

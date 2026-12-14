@@ -1,5 +1,7 @@
 """Portable failure cases for evidence selection/packaging; not simulator tests."""
 import pathlib
+import hashlib
+import json
 import subprocess
 import sys
 import struct
@@ -7,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 import zlib
-from release_captures import choose_device, inspect_frames, package_frames, png_dimensions, FRAMES
+from release_captures import choose_device, inspect_frames, package_frames, png_dimensions, verify_packet, FRAMES
 
 
 def png_header(width=1206, height=2622):
@@ -84,3 +86,25 @@ class CaptureEvidenceTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'interrupted'):
                     package_frames(output, root, [], 'a' * 40, {}, 'iphone-medium')
             self.assertEqual(list(root.iterdir()), [])
+
+    def test_downloaded_packet_requires_exact_ref_and_unmodified_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            originals = png_header()
+            candidate = b'\xff\xd8test fixture\xff\xd9'
+            frames = []
+            for frame in FRAMES:
+                (root / (frame + '.png')).write_bytes(originals)
+                (root / (frame + '.jpg')).write_bytes(candidate)
+                frames.append(dict(frame=frame, candidate=frame + '.jpg', width=1206, height=2622,
+                                   sha256=hashlib.sha256(originals).hexdigest(),
+                                   candidate_sha256=hashlib.sha256(candidate).hexdigest()))
+            audit = dict(status='simulator-candidate-not-approved', source_commit='a' * 40, frames=frames,
+                         selection=dict(profile='iphone-medium', device='iPhone 16 Pro'))
+            (root / 'capture-audit.json').write_text(json.dumps(audit))
+            self.assertEqual(verify_packet(root, 'a' * 40, 'iphone-medium'), audit)
+            with self.assertRaisesRegex(ValueError, 'different source'):
+                verify_packet(root, 'b' * 40, 'iphone-medium')
+            (root / (FRAMES[0] + '.jpg')).write_bytes(candidate[:2] + b'changed' + candidate[-2:])
+            with self.assertRaisesRegex(ValueError, 'hash mismatch'):
+                verify_packet(root, 'a' * 40, 'iphone-medium')
