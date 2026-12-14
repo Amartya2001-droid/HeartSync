@@ -42,3 +42,11 @@ class BetaSummaryTests(unittest.TestCase):
         self.assertEqual(result['week_one'], {'eligible': 3, 'observed': 2, 'returned': 1, 'missing_followup': 1})
         with self.assertRaisesRegex(ValueError, 'later'):
             summarize(rows, as_of=date(2026, 1, 7))
+
+    def test_optional_pack_interest_excludes_unanswered_and_is_not_revenue(self):
+        rows = parse('B001,2026-01-01,yes,2026-01-08,yes,yes',
+                     'B002,2026-01-01,yes,2026-01-08,no,no',
+                     'B003,2026-01-01,no,2026-01-08,no,')
+        pack = summarize(rows, as_of=date(2026, 1, 8))['optional_pack']
+        self.assertEqual((pack['interested'], pack['answered']), (1, 2))
+        self.assertIn('no purchase', pack['note'])

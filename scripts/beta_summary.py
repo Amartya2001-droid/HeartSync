@@ -65,8 +65,11 @@ def summarize(rows, *, as_of):
     eligible = [row for row in rows if (as_of - row['start']).days >= 7]
     # At least a full week must have elapsed before asking whether a return happened on days 1–7.
     observed = [row for row in eligible if row['followup'] and (row['followup'] - row['start']).days >= 7]
+    pack_answers = [row['interest'] for row in observed if row['interest'] is not None]
     return {
         'first_session': {'completed_unassisted': completed, 'observed': len(rows)},
+        'optional_pack': {'interested': sum(pack_answers), 'answered': len(pack_answers),
+                          'note': 'Stated interest only; no purchase, willingness to pay or revenue verified.'},
         'week_one': {'eligible': len(eligible), 'observed': len(observed),
                      'returned': sum(row['returned'] for row in observed),
                      'missing_followup': len(eligible) - len(observed)},
