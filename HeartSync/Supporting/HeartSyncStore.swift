@@ -752,20 +752,22 @@ final class HeartSyncStore: ObservableObject {
 
         Version: \(appVersion) (\(buildNumber))
         Bundle ID: \(bundleIdentifier)
-        Release track: Local-first single-user iOS app
+        Release track: Local-first, shared-device couples iOS app
 
         Included today:
-        - Daily check-ins with local persistence
+        - Two same-device perspectives, with consent before saving the partner response
         - Dashboard pulse, trends, ritual plan, and weekly summary
         - Searchable, sortable, shareable moments history
-        - Backup export plus pasted backup restore
+        - Readable JSON file/clipboard backups, verification, and explicit restore confirmation
         - Presenter/demo handoff tools
-        - Store-level XCTest coverage
+        - Store and simulator workflow tests
 
         Not included:
         - Accounts or cloud sync
         - Notifications
-        - Analytics or CI/CD
+        - Developer analytics or tracking
+
+        Simulator results are not physical-device approval or evidence of release.
         """
     }
 
