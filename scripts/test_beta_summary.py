@@ -19,3 +19,14 @@ class BetaSummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'number of columns'):
             parse('B001,2026-01-01,yes')
         self.assertEqual(len(parse(row)), 1)
+
+    def test_rejects_invalid_dates_and_unobserved_outcomes(self):
+        for row, reason in [
+            ('B001,2026-02-30,yes,,,', 'invalid calendar'),
+            ('B001,2026-01-01,maybe,,,', 'expected yes'),
+            ('B001,2026-01-01,yes,,yes,', 'follow-up date'),
+            ('B001,2026-01-01,no,2026-01-01,no,', 'after the first'),
+            ('B001,2026-01-01,no,2026-01-02,,', 'whether the pair returned'),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                parse(row)
