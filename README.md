@@ -128,6 +128,7 @@ Use an installed simulator name from `xcrun simctl list devices available`. Visu
 - [Six-screen review capture packet](release/STORE_CAPTURE_PACKET.md)
 - [Unpublished policy and support drafts](release/POLICY_SUPPORT_DRAFT.md)
 - [Release checklist](RELEASE_CHECKLIST.md)
+- [Consenting-pair pilot plan](release/BETA_PILOT.md)
 - [Production plan](PRODUCTION_NEXT_WEEK.md)
 - [Production risks](PRODUCTION_RISKS.md)
 
