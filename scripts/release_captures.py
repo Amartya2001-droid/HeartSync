@@ -4,9 +4,9 @@ import hashlib
 import json
 import pathlib
 import re
-import shutil
 import struct
 import subprocess
+import tempfile
 import zlib
 from ci_environment import select_simulator
 
@@ -72,6 +72,44 @@ def inspect_frames(directory, manifest, pixels):
     return result
 
 
+def package_frames(output, attachments, frames, source_commit, selection, profile):
+    if output.exists():
+        raise FileExistsError(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.capture-stage-', dir=output.parent) as temp:
+        staging = pathlib.Path(temp) / 'packet'
+        staging.mkdir()
+        audit = write_packet(staging, attachments, frames, source_commit, selection, profile)
+        if output.exists():
+            raise FileExistsError(output)
+        staging.rename(output)
+    return audit
+
+
+def write_packet(staging, attachments, frames, source_commit, selection, profile):
+    for frame in frames:
+        source = attachments / frame['source']
+        original = staging / (frame['frame'] + '.png')
+        data = source.read_bytes()
+        if hashlib.sha256(data).hexdigest() != frame['sha256']:
+            raise ValueError('Capture attachment changed after its inspection')
+        original.write_bytes(data)
+        candidate = staging / (frame['frame'] + '.jpg')
+        # JPEG has no alpha channel. Keep original pixels/PNG and never resize.
+        subprocess.run(['sips', '-s', 'format', 'jpeg', str(original), '--out', str(candidate)], check=True)
+        dimensions = subprocess.check_output(['sips', '-g', 'pixelWidth', '-g', 'pixelHeight', str(candidate)], text=True)
+        actual = tuple(int(re.search(key + r': (\d+)', dimensions)[1]) for key in ['pixelWidth', 'pixelHeight'])
+        if actual != PROFILES[profile]['pixels']:
+            raise ValueError('JPEG conversion changed native dimensions')
+        frame['candidate'] = candidate.name
+        frame['candidate_sha256'] = hashlib.sha256(candidate.read_bytes()).hexdigest()
+    audit = dict(status='simulator-candidate-not-approved', source_commit=source_commit,
+                 selection=selection, locale='en_US', orientation='portrait', frames=frames,
+                 limits='Not physical-device/VoiceOver approval, signing, upload validation or submission')
+    (staging / 'capture-audit.json').write_text(json.dumps(audit, indent=2) + '\n')
+    return audit
+
+
 def require_package_options(parser, args):
     missing = [name for name in ('attachments', 'output', 'commit') if not getattr(args, name)]
     if missing:
@@ -106,24 +144,7 @@ def main():
     if selection['profile'] != args.profile or selection['device'] not in PROFILES[args.profile]['names']:
         raise ValueError('Device selection does not match requested profile')
     frames = inspect_frames(args.attachments, json.loads((args.attachments / 'manifest.json').read_text()), PROFILES[args.profile]['pixels'])
-    args.output.mkdir(parents=True, exist_ok=False)
-    for frame in frames:
-        source = args.attachments / frame['source']
-        original = args.output / (frame['frame'] + '.png')
-        shutil.copyfile(source, original)
-        candidate = args.output / (frame['frame'] + '.jpg')
-        # JPEG has no alpha channel. Keep original pixels/PNG and never resize.
-        subprocess.run(['sips', '-s', 'format', 'jpeg', str(original), '--out', str(candidate)], check=True)
-        dimensions = subprocess.check_output(['sips', '-g', 'pixelWidth', '-g', 'pixelHeight', str(candidate)], text=True)
-        actual = tuple(int(re.search(key + r': (\d+)', dimensions)[1]) for key in ['pixelWidth', 'pixelHeight'])
-        if actual != PROFILES[args.profile]['pixels']:
-            raise ValueError('JPEG conversion changed native dimensions')
-        frame['candidate'] = candidate.name
-        frame['candidate_sha256'] = hashlib.sha256(candidate.read_bytes()).hexdigest()
-    audit = dict(status='simulator-candidate-not-approved', source_commit=args.commit,
-                 selection=selection, locale='en_US', orientation='portrait', frames=frames,
-                 limits='Not physical-device/VoiceOver approval, signing, upload validation or submission')
-    (args.output / 'capture-audit.json').write_text(json.dumps(audit, indent=2) + '\n')
+    audit = package_frames(args.output, args.attachments, frames, args.commit, selection, args.profile)
     print(json.dumps(audit, indent=2))
 
 

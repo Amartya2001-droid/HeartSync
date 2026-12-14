@@ -5,8 +5,9 @@ import sys
 import struct
 import tempfile
 import unittest
+from unittest import mock
 import zlib
-from release_captures import choose_device, inspect_frames, png_dimensions, FRAMES
+from release_captures import choose_device, inspect_frames, package_frames, png_dimensions, FRAMES
 
 
 def png_header(width=1206, height=2622):
@@ -71,3 +72,15 @@ class CaptureEvidenceTests(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertIn('--attachments, --output, --commit', run.stderr)
         self.assertNotIn('Traceback', run.stderr)
+
+    def test_failed_conversion_never_exposes_partial_review_packet(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            output = root / 'review'
+            def fail(staging, *_):
+                (staging / 'leftover.png').write_bytes(b'incomplete')
+                raise RuntimeError('Conversion interrupted')
+            with mock.patch('release_captures.write_packet', side_effect=fail):
+                with self.assertRaisesRegex(RuntimeError, 'interrupted'):
+                    package_frames(output, root, [], 'a' * 40, {}, 'iphone-medium')
+            self.assertEqual(list(root.iterdir()), [])
