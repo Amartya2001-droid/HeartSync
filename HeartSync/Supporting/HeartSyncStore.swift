@@ -443,7 +443,7 @@ final class HeartSyncStore: ObservableObject {
     }
 
     var weeklySummaryText: String {
-        let latestMoment = weeklyEntries.last.flatMap { $0.note.isEmpty ? nil : $0.note } ?? "No reflection captured in this seven-day period."
+        let latestMoment = weeklyEntries.reversed().first(where: { !$0.note.isEmpty })?.note ?? "No reflection captured in this seven-day period."
 
         return """
         \(weeklySummaryTitle)

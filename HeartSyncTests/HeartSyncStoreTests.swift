@@ -85,6 +85,22 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertEqual(store.backupPreviewSummary(for: text), store.backupPreviewSummary(for: store.backupExportText))
     }
 
+    func testWeeklySummaryUsesLatestRecordedReflectionEvenWithoutATodayEntry() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: today))
+        let store = HeartSyncStore(defaults: defaults)
+        let data = Data(store.backupExportText.utf8)
+        var payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        payload["history"] = [[
+            "id": UUID().uuidString, "date": ISO8601DateFormatter().string(from: yesterday),
+            "energy": 3, "connection": 4, "note": "Yesterday’s recorded reflection.", "intention": ""
+        ]]
+        let serialized = try JSONSerialization.data(withJSONObject: payload)
+        XCTAssertTrue(store.restoreFromBackupText(String(decoding: serialized, as: UTF8.self)).isSuccess)
+        XCTAssertTrue(store.weeklySummaryText.contains("Yesterday’s recorded reflection."))
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)
