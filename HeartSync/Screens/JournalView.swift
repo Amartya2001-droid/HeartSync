@@ -5,6 +5,7 @@ struct JournalView: View {
     @EnvironmentObject private var store: HeartSyncStore
     @State private var selectedFilter: JournalFilter = .all
     @State private var searchText = ""
+    @State private var deletionFailed = false
     @State private var sortOrder: JournalSortOrder = .newestFirst
 
     var body: some View {
@@ -182,7 +183,7 @@ struct JournalView: View {
                             .accessibilityValue(momentAccessibilityText(for: item))
                         }
                         .onDelete { offsets in
-                            store.deleteCheckIns(at: offsets, from: filteredHistory)
+                            deletionFailed = !store.deleteCheckIns(at: offsets, from: filteredHistory)
                         }
                     }
                 }
@@ -191,6 +192,11 @@ struct JournalView: View {
             .background(HeartSyncTheme.background.ignoresSafeArea())
             .navigationTitle("Moments")
             .searchable(text: $searchText, prompt: "Search notes or intentions")
+            .alert("Could not delete the selected moments", isPresented: $deletionFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Nothing was removed. Check your current draft or review recovery in Profile, then try again.")
+            }
         }
     }
 
