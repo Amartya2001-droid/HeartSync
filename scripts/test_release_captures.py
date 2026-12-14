@@ -1,5 +1,7 @@
 """Portable failure cases for evidence selection/packaging; not simulator tests."""
 import pathlib
+import subprocess
+import sys
 import struct
 import tempfile
 import unittest
@@ -61,3 +63,11 @@ class CaptureEvidenceTests(unittest.TestCase):
                         for frame in FRAMES]
             with self.assertRaisesRegex(ValueError, 'distinct regular file'):
                 inspect_frames(root, manifest, (1206, 2622))
+
+    def test_package_missing_inputs_get_an_actionable_usage_error(self):
+        script = pathlib.Path(__file__).with_name('release_captures.py')
+        run = subprocess.run([sys.executable, str(script), 'package', '--profile', 'iphone-medium',
+                              '--selection', 'unused.json'], text=True, capture_output=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertIn('--attachments, --output, --commit', run.stderr)
+        self.assertNotIn('Traceback', run.stderr)

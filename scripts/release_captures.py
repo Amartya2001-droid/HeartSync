@@ -72,6 +72,14 @@ def inspect_frames(directory, manifest, pixels):
     return result
 
 
+def require_package_options(parser, args):
+    missing = [name for name in ('attachments', 'output', 'commit') if not getattr(args, name)]
+    if missing:
+        parser.error('package requires ' + ', '.join('--' + name for name in missing))
+    if not re.fullmatch(r'[0-9a-f]{40}', args.commit):
+        parser.error('package requires a real 40-character source commit')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['select', 'package'])
@@ -84,6 +92,8 @@ def main():
     parser.add_argument('--commit')
     args = parser.parse_args()
     if args.action == 'select':
+        if not args.devices or not args.github_env:
+            parser.error('select requires --devices and --github-env')
         version, name, identifier, runtime = choose_device(json.loads(args.devices.read_text())['devices'], args.profile)
         selected = dict(profile=args.profile, device=name, udid=identifier, runtime=runtime)
         args.selection.write_text(json.dumps(selected, indent=2) + '\n')
@@ -91,8 +101,7 @@ def main():
             out.write('CAPTURE_SIMULATOR_ID=' + identifier + '\n')
         print(json.dumps(selected))
         return
-    if not args.commit or not re.fullmatch(r'[0-9a-f]{40}', args.commit):
-        parser.error('package requires a real 40-character source commit')
+    require_package_options(parser, args)
     selection = json.loads(args.selection.read_text())
     if selection['profile'] != args.profile or selection['device'] not in PROFILES[args.profile]['names']:
         raise ValueError('Device selection does not match requested profile')
