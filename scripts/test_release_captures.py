@@ -52,3 +52,12 @@ class CaptureEvidenceTests(unittest.TestCase):
             png_dimensions(data[:-1] + bytes([data[-1] ^ 1]))
         with self.assertRaisesRegex(ValueError, 'IHDR'):
             png_dimensions(data[:8] + b'\0' * 4 + data[12:])
+
+    def test_rejects_one_image_reused_as_multiple_frames(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            (root / 'reused.png').write_bytes(png_header())
+            manifest = [dict(exportedFileName='reused.png', suggestedHumanReadableName=frame)
+                        for frame in FRAMES]
+            with self.assertRaisesRegex(ValueError, 'distinct regular file'):
+                inspect_frames(root, manifest, (1206, 2622))

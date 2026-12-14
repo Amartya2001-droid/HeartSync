@@ -50,6 +50,7 @@ def png_dimensions(data):
 def inspect_frames(directory, manifest, pixels):
     records = list(attachment_records(manifest))
     result = []
+    used_sources = set()
     root = directory.resolve()
     for frame in FRAMES:
         matches = [r for r in records if r['suggestedHumanReadableName'].startswith(frame + '_')
@@ -59,6 +60,9 @@ def inspect_frames(directory, manifest, pixels):
         source = (directory / matches[0]['exportedFileName']).resolve()
         if not source.is_relative_to(root):
             raise ValueError('Attachment escapes exported directory')
+        if not source.is_file() or source in used_sources:
+            raise ValueError('Each capture frame must reference a distinct regular file')
+        used_sources.add(source)
         data = source.read_bytes()
         width, height = png_dimensions(data)
         if (width, height) != tuple(pixels):
