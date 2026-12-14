@@ -979,9 +979,8 @@ final class HeartSyncStore: ObservableObject {
     @discardableResult
     func resetDemoData() -> Bool {
         guard recoveryMessage == nil else { return false }
-        apply(StoredHeartSyncState(partner: HeartSyncSampleData.partner, history: HeartSyncSampleData.history,
+        return commitState(StoredHeartSyncState(partner: HeartSyncSampleData.partner, history: HeartSyncSampleData.history,
             draft: CheckInDraft(energy: 4, connection: 5, note: "", intention: defaultIntentionText), containsSampleData: true))
-        return persistState()
     }
 
     @discardableResult
@@ -990,9 +989,7 @@ final class HeartSyncStore: ObservableObject {
         var cleared = currentState
         cleared.containsSampleData = false
         cleared.history = []
-        guard cleared.isValid else { return false }
-        apply(cleared)
-        return persistState()
+        return commitState(cleared)
     }
 
     private func markDataUpdated() {
