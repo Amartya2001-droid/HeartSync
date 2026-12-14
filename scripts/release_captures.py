@@ -140,7 +140,7 @@ def verify_packet(packet, expected_commit, profile):
 
 
 def require_package_options(parser, args):
-    missing = [name for name in ('attachments', 'output', 'commit') if not getattr(args, name)]
+    missing = [name for name in ('attachments', 'output', 'commit', 'selection') if not getattr(args, name)]
     if missing:
         parser.error('package requires ' + ', '.join('--' + name for name in missing))
     if not re.fullmatch(r'[0-9a-f]{40}', args.commit):
@@ -149,24 +149,33 @@ def require_package_options(parser, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['select', 'package'])
+    parser.add_argument('action', choices=['select', 'package', 'verify'])
     parser.add_argument('--profile', choices=PROFILES, required=True)
     parser.add_argument('--devices', type=pathlib.Path)
     parser.add_argument('--github-env', type=pathlib.Path)
-    parser.add_argument('--selection', type=pathlib.Path, required=True)
+    parser.add_argument('--selection', type=pathlib.Path)
     parser.add_argument('--attachments', type=pathlib.Path)
     parser.add_argument('--output', type=pathlib.Path)
     parser.add_argument('--commit')
     args = parser.parse_args()
     if args.action == 'select':
-        if not args.devices or not args.github_env:
-            parser.error('select requires --devices and --github-env')
+        if not args.devices or not args.github_env or not args.selection:
+            parser.error('select requires --devices, --github-env and --selection')
         version, name, identifier, runtime = choose_device(json.loads(args.devices.read_text())['devices'], args.profile)
         selected = dict(profile=args.profile, device=name, udid=identifier, runtime=runtime)
         args.selection.write_text(json.dumps(selected, indent=2) + '\n')
         with args.github_env.open('a') as out:
             out.write('CAPTURE_SIMULATOR_ID=' + identifier + '\n')
         print(json.dumps(selected))
+        return
+    if args.action == 'verify':
+        if not args.output or not args.commit or not re.fullmatch(r'[0-9a-f]{40}', args.commit):
+            parser.error('verify requires --output and an exact 40-character --commit')
+        try:
+            verify_packet(args.output, args.commit, args.profile)
+        except (OSError, TypeError, ValueError) as error:
+            parser.exit(1, f'Capture verification failed: {error}\n')
+        print('Capture packet matches the supplied commit, simulator class and recorded file hashes.')
         return
     require_package_options(parser, args)
     selection = json.loads(args.selection.read_text())

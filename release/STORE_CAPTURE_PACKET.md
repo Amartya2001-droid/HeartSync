@@ -30,3 +30,17 @@ The separate **Release review captures** workflow runs only the six-screen captu
 The capture case explicitly uses portrait and en_US with fictional data. Each `review-<profile>` artifact contains xcresult, original attachments, device/runtime selection, test log and (only after successful packaging) ReviewCandidates. The packager requires six uniquely named original PNG attachments at the expected native resolution, rejects missing/duplicate/wrong-size/path-escaping inputs, retains original PNG bytes and creates JPEG candidates without resizing. JPEG removes the alpha-channel issue; original PNGs are retained even if they have alpha. The audit records source commit, runtime/device/UDID, dimensions and file hashes, with status **simulator-candidate-not-approved**. It does not certify visual composition, legal rights or store acceptance. The fallback cancellation path and full backup suite are not exercised by this capture-only workflow.
 
 Apple's [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) were checked November 30, 2026: the current table includes the medium Dynamic Island iPhone and 13-inch iPad requirements, these native portrait sizes, and no alpha/transparency. Recheck the current App Store Connect requirements before uploading; a matching size is only a technical prerequisite. Large-iPhone coverage is additional review evidence. These English portrait candidates do not establish all locales, landscape or physical-device acceptance, nor replace Amartya's requested six physical captures.
+
+### Verify a downloaded packet
+
+Use the exact source commit from the reviewed workflow run, not from the file being checked:
+
+```sh
+python3 scripts/release_captures.py verify --profile iphone-medium \
+  --output path/to/unpacked-artifact --commit YOUR_FULL_REVIEWED_COMMIT_SHA
+```
+
+Repeat for the large iPhone and iPad profiles. The check ties the file names, hashes and
+PNG dimensions to the packet and compares its declared commit with your expected commit.
+Always download from the trusted workflow run: the packet is not cryptographically
+signed, and a successful check does not approve the screenshots or a release.
