@@ -2,6 +2,7 @@
 import argparse
 import json
 import pathlib
+import plistlib
 import re
 from urllib.parse import urlsplit
 
@@ -40,3 +41,19 @@ def metadata_blockers(copy):
     if copy.get('status') != 'candidate-not-submitted' or copy.get('distribution_url') is not None:
         blockers.append('Candidate metadata must not claim distribution before release.')
     return blockers
+
+
+def bundle_blockers(info, *, bundle_id, version, build):
+    expected = {
+        'CFBundleIdentifier': bundle_id,
+        'CFBundleShortVersionString': version,
+        'CFBundleVersion': build,
+    }
+    return [f'{key}: built value does not match the intended release identity.'
+            for key, expected_value in expected.items() if info.get(key) != expected_value]
+
+
+def inspect_bundle(bundle, *, bundle_id, version, build):
+    with (bundle / 'Info.plist').open('rb') as stream:
+        info = plistlib.load(stream)
+    return bundle_blockers(info, bundle_id=bundle_id, version=version, build=build)

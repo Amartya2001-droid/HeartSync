@@ -1,7 +1,9 @@
 import json
+import plistlib
+import tempfile
 from pathlib import Path
 import unittest
-from beta_preflight import metadata_blockers, public_https
+from beta_preflight import inspect_bundle, metadata_blockers, public_https
 
 
 def candidate():
@@ -30,3 +32,15 @@ class BetaPreflightTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertFalse(public_https(url))
         self.assertTrue(public_https('https://support.heartsync.app/docs'))
+
+    def test_detects_archive_with_a_stale_build_or_wrong_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder)
+            expected = dict(bundle_id='org.fixture.heartsync', version='1.0', build='7')
+            info = dict(CFBundleIdentifier=expected['bundle_id'], CFBundleShortVersionString='1.0', CFBundleVersion='6')
+            (bundle / 'Info.plist').write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+            self.assertEqual(len(inspect_bundle(bundle, **expected)), 1)
+            self.assertIn('CFBundleVersion', inspect_bundle(bundle, **expected)[0])
+            info['CFBundleVersion'] = '7'
+            (bundle / 'Info.plist').write_bytes(plistlib.dumps(info))
+            self.assertEqual(inspect_bundle(bundle, **expected), [])
