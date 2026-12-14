@@ -101,6 +101,16 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertTrue(store.weeklySummaryText.contains("Yesterday’s recorded reflection."))
     }
 
+    func testWhitespaceCannotBypassThePastedBackupSizeLimit() {
+        let store = HeartSyncStore(defaults: defaults)
+        let before = store.history
+        let tooLarge = store.backupExportText + String(repeating: " ", count: HeartSyncBackupDocument.maximumByteCount)
+        XCTAssertFalse(store.canReviewBackupText(tooLarge))
+        XCTAssertTrue(store.backupPreviewSummary(for: tooLarge).contains("over 5 MB"))
+        XCTAssertFalse(store.restoreFromBackupText(tooLarge).isSuccess)
+        XCTAssertEqual(store.history, before)
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)

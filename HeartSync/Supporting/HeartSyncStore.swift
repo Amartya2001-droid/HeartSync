@@ -843,6 +843,9 @@ final class HeartSyncStore: ObservableObject {
     }
 
     func backupPreviewSummary(for text: String) -> String {
+        guard text.utf8.count <= HeartSyncBackupDocument.maximumByteCount else {
+            return "The pasted backup is over 5 MB. Nothing was changed."
+        }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return "Paste a HeartSync backup JSON export here to preview what will be restored."
@@ -865,6 +868,10 @@ final class HeartSyncStore: ObservableObject {
     }
 
     func restoreFromBackupText(_ text: String) -> BackupRestoreResult {
+        guard text.utf8.count <= HeartSyncBackupDocument.maximumByteCount else {
+            return BackupRestoreResult(title: "Backup could not be restored",
+                detail: "The pasted backup is over 5 MB. Nothing was changed.", isSuccess: false)
+        }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return BackupRestoreResult(
