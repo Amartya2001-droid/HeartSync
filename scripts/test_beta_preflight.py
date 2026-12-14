@@ -1,5 +1,7 @@
 import json
 import plistlib
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 import unittest
@@ -44,3 +46,13 @@ class BetaPreflightTests(unittest.TestCase):
             info['CFBundleVersion'] = '7'
             (bundle / 'Info.plist').write_bytes(plistlib.dumps(info))
             self.assertEqual(inspect_bundle(bundle, **expected), [])
+
+    def test_cli_fails_for_known_blockers_without_marking_signing_verified(self):
+        script = Path(__file__).with_name('beta_preflight.py')
+        metadata = Path(__file__).resolve().parents[1] / 'release/APP_STORE_COPY.json'
+        run = subprocess.run([sys.executable, str(script), '--metadata', str(metadata)],
+                             text=True, capture_output=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn('BLOCKED: support_url', run.stdout)
+        self.assertIn('Not checked: built bundle identity', run.stdout)
+        self.assertIn('Not verified: link reachability/approval, code signing', run.stdout)

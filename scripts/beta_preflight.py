@@ -57,3 +57,35 @@ def inspect_bundle(bundle, *, bundle_id, version, build):
     with (bundle / 'Info.plist').open('rb') as stream:
         info = plistlib.load(stream)
     return bundle_blockers(info, bundle_id=bundle_id, version=version, build=build)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--metadata', type=pathlib.Path, default=pathlib.Path('release/APP_STORE_COPY.json'))
+    parser.add_argument('--bundle', type=pathlib.Path, help='Exact .app from your Release build or archive')
+    parser.add_argument('--bundle-id')
+    parser.add_argument('--version')
+    parser.add_argument('--build')
+    args = parser.parse_args()
+    supplied = (args.bundle, args.bundle_id, args.version, args.build)
+    if any(supplied) and not all(supplied):
+        parser.error('bundle identity check needs --bundle, --bundle-id, --version and --build together')
+    try:
+        copy = json.loads(args.metadata.read_text(encoding='utf-8'))
+        if not isinstance(copy, dict):
+            raise ValueError('Metadata must be a JSON object.')
+        blockers = metadata_blockers(copy)
+        if args.bundle:
+            blockers.extend(inspect_bundle(args.bundle, bundle_id=args.bundle_id, version=args.version, build=args.build))
+    except (ValueError, OSError, plistlib.InvalidFileException) as error:
+        parser.exit(1, f'Preflight unavailable: {error}\n')
+    for blocker in blockers:
+        print('BLOCKED:', blocker)
+    if not args.bundle:
+        print('Not checked: built bundle identity (no .app provided).')
+    print('Not verified: link reachability/approval, code signing, device and VoiceOver review, or distribution.')
+    return bool(blockers)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
