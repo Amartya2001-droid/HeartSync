@@ -45,6 +45,16 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertEqual(HeartSyncStore(defaults: defaults).history, before)
     }
 
+    func testDeletingMomentsChecksOffsetsAndLeavesInvalidStateUntouched() {
+        let store = HeartSyncStore(defaults: defaults)
+        let before = store.history
+        XCTAssertFalse(store.deleteCheckIns(at: IndexSet(integer: before.count), from: before))
+        XCTAssertEqual(store.history, before)
+        store.todayNote = String(repeating: "x", count: 2001)
+        XCTAssertFalse(store.deleteCheckIns(at: IndexSet(integer: 0), from: before))
+        XCTAssertEqual(store.history, before)
+    }
+
     override func tearDown() {
         if let suiteName {
             defaults.removePersistentDomain(forName: suiteName)

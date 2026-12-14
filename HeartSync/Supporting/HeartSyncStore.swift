@@ -954,10 +954,15 @@ final class HeartSyncStore: ObservableObject {
         return commitState(candidate)
     }
 
-    func deleteCheckIns(at offsets: IndexSet, from entries: [DailyCheckIn]) {
-        let idsToDelete = offsets.map { entries[$0].id }
-        history.removeAll { idsToDelete.contains($0.id) }
-        persistHistory()
+    @discardableResult
+    func deleteCheckIns(at offsets: IndexSet, from entries: [DailyCheckIn]) -> Bool {
+        guard !offsets.isEmpty, offsets.allSatisfy({ entries.indices.contains($0) }) else { return false }
+        let ids = Set(offsets.map { entries[$0].id })
+        var candidate = currentState
+        guard ids.isSubset(of: Set(candidate.history.map(\.id))) else { return false }
+        candidate.history.removeAll { ids.contains($0.id) }
+        if candidate.history.isEmpty { candidate.containsSampleData = false }
+        return commitState(candidate)
     }
 
     @discardableResult
