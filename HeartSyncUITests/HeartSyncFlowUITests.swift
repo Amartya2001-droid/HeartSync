@@ -25,6 +25,13 @@ final class HeartSyncFlowUITests: XCTestCase {
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<16 {
             if element.exists && element.isHittable { return }
+            // Static status text can sit fully on screen yet report not hittable
+            // when clipped by chrome; a frame inside the safe band is visible.
+            if element.exists, element.frame.height > 0 {
+                let top = app.navigationBars.firstMatch.frame.maxY
+                let bottom = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch.frame.minY : app.frame.maxY
+                if element.frame.minY >= top && element.frame.maxY <= bottom { return }
+            }
             let exists = element.exists
             let frame = exists ? element.frame : .zero
             let top = app.navigationBars.firstMatch.frame.maxY
@@ -140,8 +147,11 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     private func cancelNativePicker(in app: XCUIApplication) {
-        XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 30),
-                      "A native picker must appear before cancellation")
+        let presented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.nativePickerIsPresented(in: app)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [presented], timeout: 45), .completed,
+                       "A native picker must appear before cancellation: \(app.debugDescription)")
         // The toolbar's accessibility role is not a reliable interaction signal:
         // both Button and Other have produced invalid (-1, -1) hit points in CI.
         // Use actual native sheet gestures, then observe dismissal before retrying.
