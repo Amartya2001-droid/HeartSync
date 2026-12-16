@@ -31,12 +31,15 @@ jobs:
             CODE_SIGNING_ALLOWED=NO | tee ReleaseBuild.log
       - name: Verify privacy manifest in unsigned Release product
         run: python3 scripts/check_privacy_manifest.py .release-deriveddata/Build/Products/Release-iphoneos/HeartSync.app
+      # One retry: the native Files-picker UI tests are flaky on hosted
+      # simulators (same head passed twice on the PR branch, failed on main
+      # merge 2026-12-14). A test failing both iterations still fails CI.
       - name: Build and run XCTest
         run: >-
           xcodebuild test -project HeartSync.xcodeproj -scheme HeartSync
           -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
           -derivedDataPath .deriveddata -resultBundlePath TestResults.xcresult
-          -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+          -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 CODE_SIGNING_ALLOWED=NO
       - name: Export simulator screenshots
         if: always()
         run: |

@@ -65,6 +65,7 @@ struct SettingsView: View {
                     }
                 }
 
+                #if DEBUG
                 Section("Demo presets") {
                     ForEach(HeartSyncStore.demoPresets) { preset in
                         Button {
@@ -101,7 +102,9 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Demo controls") {
+                #endif
+
+                Section("Sample data and onboarding") {
                     Button("Reset sample data") {
                         showResetConfirmation = true
                     }
@@ -136,6 +139,7 @@ struct SettingsView: View {
                     }
                 }
 
+                #if DEBUG
                 Section("Presenter handoff") {
                     Text("Copy a short talk track that matches the current app state and latest demo flow.")
                         .font(.footnote)
@@ -162,6 +166,8 @@ struct SettingsView: View {
                         Label("Copy full moments history", systemImage: "archivebox")
                     }
                 }
+
+                #endif
 
                 Section("Data safety") {
                     HStack(alignment: .top, spacing: 12) {
@@ -286,8 +292,8 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Local demo data") {
-                    Text("HeartSync stores the profile, draft, and moments locally on this device for a reliable no-backend demo.")
+                Section("Your data") {
+                    Text("HeartSync stores the profile, draft, and moments only on this device. There is no account and no remote sync, so export a backup before deleting the app.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
 
@@ -307,6 +313,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("data.clearHistory")
                 }
 
+                #if DEBUG
                 Section("Demo readiness") {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: store.isDemoReady ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
@@ -343,6 +350,8 @@ struct SettingsView: View {
                     }
                 }
 
+                #endif
+
                 Section("Release info") {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Version \(appVersion) (\(buildNumber))")
@@ -351,7 +360,7 @@ struct SettingsView: View {
                         Text(bundleIdentifier)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                        Text("Local-first release with backup export/restore and store-level XCTest coverage.")
+                        Text("Local-first: your check-ins stay on this device unless you export or share them.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -359,6 +368,7 @@ struct SettingsView: View {
                     .accessibilityLabel("Release info")
                     .accessibilityValue("Version \(appVersion), build \(buildNumber), bundle identifier \(bundleIdentifier).")
 
+                    #if DEBUG
                     Button {
                         store.copyReleaseSummaryToClipboard(
                             appVersion: appVersion,
@@ -369,8 +379,10 @@ struct SettingsView: View {
                     } label: {
                         Label("Copy release summary", systemImage: "shippingbox")
                     }
+                    #endif
                 }
 
+                #if DEBUG
                 Section("Launch review") {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: launchReviewItems.allSatisfy(\.isReady) ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
@@ -429,6 +441,8 @@ struct SettingsView: View {
                     Label("Push notifications", systemImage: "minus.circle")
                     Label("Multi-user collaboration or backend APIs", systemImage: "minus.circle")
                 }
+
+                #endif
 
                 Section("About HeartSync") {
                     HeartSyncBrandLockup()
