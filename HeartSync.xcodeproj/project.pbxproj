@@ -36,6 +36,8 @@
 		E5A100000000000000000003 /* StoreManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A100000000000000000004 /* StoreManager.swift */; };
 		E5A100000000000000000005 /* PremiumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A100000000000000000006 /* PremiumView.swift */; };
 		E5A100000000000000000008 /* PremiumEntitlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A100000000000000000009 /* PremiumEntitlementTests.swift */; };
+		E5B100000000000000000001 /* EncryptedBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B100000000000000000002 /* EncryptedBackup.swift */; };
+		E5B100000000000000000003 /* EncryptedBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B100000000000000000004 /* EncryptedBackupTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -90,6 +92,8 @@
 		E5A100000000000000000006 /* PremiumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumView.swift; sourceTree = "<group>"; };
 		E5A100000000000000000007 /* HeartSync.storekit */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = HeartSync.storekit; sourceTree = "<group>"; };
 		E5A100000000000000000009 /* PremiumEntitlementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumEntitlementTests.swift; sourceTree = "<group>"; };
+		E5B100000000000000000002 /* EncryptedBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EncryptedBackup.swift; sourceTree = "<group>"; };
+		E5B100000000000000000004 /* EncryptedBackupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EncryptedBackupTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -165,6 +169,7 @@
 			children = (
 				AEC100032D10000100AA0001 /* HeartSyncStoreTests.swift */,
 				E5A100000000000000000009 /* PremiumEntitlementTests.swift */,
+				E5B100000000000000000004 /* EncryptedBackupTests.swift */,
 			);
 			path = HeartSyncTests;
 			sourceTree = "<group>";
@@ -203,6 +208,7 @@
 				AEB300022D00000100AA0001 /* HeartSyncTheme.swift */,
 				E5A100000000000000000004 /* StoreManager.swift */,
 				E5A100000000000000000007 /* HeartSync.storekit */,
+				E5B100000000000000000002 /* EncryptedBackup.swift */,
 			);
 			path = Supporting;
 			sourceTree = "<group>";
@@ -395,6 +401,7 @@
 				E5A100000000000000000001 /* PremiumEntitlement.swift in Sources */,
 				E5A100000000000000000003 /* StoreManager.swift in Sources */,
 				E5A100000000000000000005 /* PremiumView.swift in Sources */,
+				E5B100000000000000000001 /* EncryptedBackup.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -404,6 +411,7 @@
 			files = (
 				AEC100042D10000100AA0001 /* HeartSyncStoreTests.swift in Sources */,
 				E5A100000000000000000008 /* PremiumEntitlementTests.swift in Sources */,
+				E5B100000000000000000003 /* EncryptedBackupTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

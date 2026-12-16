@@ -574,6 +574,37 @@ final class HeartSyncStore: ObservableObject {
         return HeartSyncBackupDocument(data: Data(text.utf8), sourceState: source)
     }
 
+    /// Encrypted export: same snapshot as prepareBackupFile(), sealed with a
+    /// passphrase the user chooses. The passphrase is never stored.
+    func prepareEncryptedBackupFile(passphrase: String) throws -> HeartSyncBackupDocument {
+        guard recoveryMessage == nil, currentState.isValid,
+              let source = try? encoder.encode(currentState) else {
+            throw BackupFileError.invalidBackup
+        }
+        let text = backupExportText
+        guard decodedBackupPayload(from: text) != nil else { throw BackupFileError.invalidBackup }
+        let sealed = try EncryptedBackup.encrypt(plaintext: Data(text.utf8), passphrase: passphrase)
+        guard sealed.count <= HeartSyncBackupDocument.maximumByteCount else { throw BackupFileError.tooLarge }
+        return HeartSyncBackupDocument(data: sealed, sourceState: source)
+    }
+
+    func isEncryptedBackupText(_ text: String) -> Bool {
+        EncryptedBackup.isEncryptedBackup(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Decrypts an encrypted backup to its plaintext JSON for the existing
+    /// review-before-restore flow. Throws honest errors; restores nothing.
+    func unlockEncryptedBackupText(_ text: String, passphrase: String) throws -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let data = trimmed.data(using: .utf8) else { throw EncryptedBackup.BackupCryptoError.malformed }
+        let plaintext = try EncryptedBackup.decrypt(envelopeData: data, passphrase: passphrase)
+        guard let unlocked = String(data: plaintext, encoding: .utf8),
+              decodedBackupPayload(from: unlocked) != nil else {
+            throw EncryptedBackup.BackupCryptoError.malformed
+        }
+        return unlocked
+    }
+
     /// Call only after the native exporter reports success. A stale snapshot is still
     /// a usable file, but must not be advertised as a backup of newer edits.
     @discardableResult
@@ -802,7 +833,7 @@ final class HeartSyncStore: ObservableObject {
     }
 
     private func copyOnThisDevice(_ text: String) {
-        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true])
+        UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(10 * 60)])
     }
 
     func copyWeeklySummaryToClipboard() {
@@ -851,6 +882,9 @@ final class HeartSyncStore: ObservableObject {
             return "Paste a HeartSync backup JSON export here to preview what will be restored."
         }
 
+        if isEncryptedBackupText(trimmed) {
+            return "Encrypted HeartSync backup. Enter its passphrase and choose Unlock backup to preview it. Nothing has been restored."
+        }
         guard let payload = decodedBackupPayload(from: trimmed) else {
             return "The pasted text does not look like a valid HeartSync backup yet."
         }
@@ -881,6 +915,13 @@ final class HeartSyncStore: ObservableObject {
             )
         }
 
+        if isEncryptedBackupText(trimmed) {
+            return BackupRestoreResult(
+                title: "Unlock the encrypted backup first",
+                detail: "Enter the backup passphrase and choose Unlock backup, review the preview, then restore. Nothing was changed.",
+                isSuccess: false
+            )
+        }
         guard let payload = decodedBackupPayload(from: trimmed) else {
             return BackupRestoreResult(
                 title: "Backup could not be restored",

@@ -12,7 +12,7 @@ The backup reader requests regular-file and file-size metadata for a user-select
 
 Files integration enables UIFileSharingEnabled and LSSupportsOpeningDocumentsInPlace, exposing the app's Documents directory through the local provider/system sharing. The versioned store/recovery data remains in private UserDefaults. Only explicitly opted-in DEBUG UI tests seed uniquely named fictional documents; Release contains no fixture writer. This change does not add networking, tracking or another required-reason API category. See the [unpublished policy/support draft](POLICY_SUPPORT_DRAFT.md) for the user-directed export and deletion limits.
 
-The manifest declares no tracking, tracking domains or developer data collection for this implementation. This does not mean user data cannot leave the device: the user can explicitly export readable JSON containing both responses, copy text or use the system share sheet/Files providers. These destination choices are not developer-operated account or cloud-sync services. Final App Store privacy answers must be checked against the release archive and any future dependencies.
+The manifest declares no tracking, tracking domains or developer data collection for this implementation. This does not mean user data cannot leave the device: the user can explicitly export readable JSON or a passphrase-encrypted backup (AES-256-GCM, passphrase never stored) containing both responses, copy text or use the system share sheet/Files providers. These destination choices are not developer-operated account or cloud-sync services. Final App Store privacy answers must be checked against the release archive and any future dependencies.
 
 ## Packaging verification
 
