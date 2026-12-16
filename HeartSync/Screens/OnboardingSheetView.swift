@@ -34,6 +34,7 @@ struct OnboardingSheetView: View {
     let mode: OnboardingSheetMode
     @Binding var selectedTab: HeartSyncTab
     let dismissSheet: (OnboardingSheetMode) -> Void
+    @State private var showSampleConfirmation = false
 
     private var header: OnboardingHeader {
         switch mode {
@@ -69,12 +70,10 @@ struct OnboardingSheetView: View {
             RecoveryAction(
                 id: "sample",
                 title: "Load fictional sample data",
-                detail: "Explore fictional examples. Loading them replaces the local profile and history.",
+                detail: "Explore fictional examples. Loading them replaces your local profile, draft, and history.",
                 symbol: "arrow.counterclockwise.circle.fill",
                 action: {
-                    store.resetDemoData()
-                    selectedTab = .home
-                    dismissSheet(.emptyHistory)
+                    showSampleConfirmation = true
                 }
             ),
         ]
@@ -160,6 +159,17 @@ struct OnboardingSheetView: View {
                     .foregroundStyle(HeartSyncTheme.blush)
                 }
             }
+            .alert("Load fictional sample data?", isPresented: $showSampleConfirmation) {
+                Button("Cancel", role: .cancel) { }
+                Button("Replace with sample data", role: .destructive) {
+                    guard store.resetDemoData() else { return }
+                    selectedTab = .home
+                    dismissSheet(.emptyHistory)
+                }
+                .accessibilityIdentifier("onboarding.confirmSamples")
+            } message: {
+                Text("This replaces the saved profile, current draft, and check-in history on this device with fictional examples.")
+            }
         }
     }
 
@@ -225,6 +235,8 @@ struct OnboardingSheetView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("onboarding.recovery.\(item.id)")
+                .disabled(item.id == "sample" && store.recoveryMessage != nil)
             }
         }
     }

@@ -503,7 +503,7 @@ struct SettingsView: View {
 
                 Button("Cancel", role: .cancel) { }
             } message: {
-                Text("This replaces the current profile and check-in history with the default demo scenario.")
+                Text("This replaces the current profile, draft, and check-in history with the default demo scenario.")
             }
             .alert(
                 "Restore HeartSync backup?",
