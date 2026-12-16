@@ -63,6 +63,10 @@ the picker helpers, and the fixes applied:
   Those gestures initially mixed half-size snapshot frames with application
   coordinates (sheet top read as 20 instead of 40, putting the drag in the
   status bar); sheet geometry is now scaled through the reported window.
+  The exporter inside a folder shows Back/More/Save with no Cancel and is
+  not swipe-dismissed by synthesized drags, so cancellation now navigates
+  Back toward the picker root, where Cancel appears, before falling back
+  to dimming-area/grabber gestures.
 - **Cold simulator**: CI now boots the selected simulator and waits for
   `bootstatus` before running tests, like the captures workflow already did.
 

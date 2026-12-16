@@ -262,17 +262,26 @@ final class HeartSyncFlowUITests: XCTestCase {
         // can be swiped away or a real Cancel appears. Each attempt picks the
         // applicable gesture from the observed state and waits for actual
         // dismissal before trying the next.
-        for attempt in 1...5 {
+        var keyboardDismissed = false
+        var backTaps = 0
+        for attempt in 1...7 {
             // A real Cancel can appear/disappear as the toolbar settles (the
             // ghost-over-More race), so a failed Cancel tap is not fatal:
-            // fall through to the next gesture on the next attempt.
+            // fall through to the next gesture on the next attempt. Inside a
+            // folder the exporter shows Back/More/Save and no Cancel at all;
+            // navigating back to the picker root is where Cancel appears.
+            let back = app.buttons["BackButton"]
             if realNativePickerCancel(in: app) != nil, tapNativePickerCancel(in: app) {
                 // tapped; dismissal is observed below
-            } else if app.keyboards.firstMatch.exists,
+            } else if !keyboardDismissed, app.keyboards.firstMatch.exists,
                       app.keyboards.firstMatch.buttons["Done"].exists,
                       app.keyboards.firstMatch.buttons["Done"].isHittable {
+                keyboardDismissed = true
                 app.keyboards.firstMatch.buttons["Done"].tap()
-            } else if attempt == 3, tapAboveNativePicker(in: app) {
+            } else if backTaps < 3, back.exists, back.isHittable {
+                backTaps += 1
+                back.tap()
+            } else if attempt == 5, tapAboveNativePicker(in: app) {
                 // tapped dimming area; dismissal is observed below
             } else {
                 swipeNativePickerDown(in: app)
@@ -730,10 +739,10 @@ final class HeartSyncFlowUITests: XCTestCase {
         reveal(shared, in: app)
         shared.tap()
         let persistedReflection = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "We made time to listen.")).firstMatch
-        reveal(persistedReflection, in: app)
+        revealCapture(persistedReflection, viewport: "couple.form", in: app)
         XCTAssertTrue(persistedReflection.exists)
         let summary = app.staticTexts["couple.summary"]
-        reveal(summary, in: app)
+        revealCapture(summary, viewport: "couple.form", in: app)
         XCTAssertTrue(summary.exists && summary.isHittable)
     }
 
