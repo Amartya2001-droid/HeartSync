@@ -141,7 +141,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         // snapshots into the remote Files process can fail hard while the
         // picker transitions ("Failed to resolve remote element AX element").
         let predicate = NSPredicate(format: "label == %@ OR identifier == %@", label, label)
-        for query in [app.buttons, app.cells, app.staticTexts, app.otherElements] {
+        for query in [app.buttons, app.cells] {
             if let element = query.matching(predicate).allElementsBoundByIndex
                 .first(where: { $0.exists && $0.isHittable }) {
                 element.tap()
@@ -153,7 +153,7 @@ final class HeartSyncFlowUITests: XCTestCase {
 
     private func nativeLabelIsHittable(_ label: String, in app: XCUIApplication) -> Bool {
         let predicate = NSPredicate(format: "label == %@ OR identifier == %@", label, label)
-        return [app.buttons, app.cells, app.staticTexts, app.otherElements].contains { query in
+        return [app.buttons, app.cells].contains { query in
             query.matching(predicate).allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
         }
     }
@@ -182,9 +182,19 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     private func nativePickerIsPresented(in app: XCUIApplication) -> Bool {
-        nativePickerCancel(in: app).exists ||
-            app.otherElements["Browse View (Picker)"].firstMatch.exists ||
+        // Stable picker identifiers only. Querying the Cancel element here
+        // hammered the remote Files process during dismissal transitions and
+        // intermittently failed hard on stale remote AX elements.
+        app.otherElements["Browse View (Picker)"].firstMatch.exists ||
             app.navigationBars["FullDocumentManagerViewControllerNavigationBar"].exists
+    }
+
+    private func waitNativePickerDismissed(in app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let browse = app.otherElements["Browse View (Picker)"].firstMatch
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: browse)
+        return XCTWaiter.wait(for: [gone], timeout: timeout) == .completed &&
+            app.navigationBars["Profile"].waitForExistence(timeout: 5)
     }
 
     private func settleProfileAfterNativePicker(in app: XCUIApplication) {
@@ -194,12 +204,9 @@ final class HeartSyncFlowUITests: XCTestCase {
         // geometry: hosted iOS 26 snapshots can retain a uniformly scaled
         // (half-size) window after the remote Files view dismisses even when
         // the app has returned correctly, which failed otherwise-good runs.
-        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            app.navigationBars["Profile"].exists && !self.nativePickerIsPresented(in: app) &&
-                app.tabBars.buttons["Profile"].exists
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 15), .completed,
-                       "Profile must return after native cancellation: \(app.debugDescription)")
+        XCTAssertTrue(waitNativePickerDismissed(in: app, timeout: 15),
+                      "Profile must return after native cancellation: \(app.debugDescription)")
+        XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 5))
     }
 
     /// Tap the native picker's Cancel control by screen coordinate.
@@ -209,11 +216,10 @@ final class HeartSyncFlowUITests: XCTestCase {
     /// normalize the frame through the reported window and map it onto the
     /// application frame. Returns false if no usable Cancel frame is exposed.
     private func tapNativePickerCancel(in app: XCUIApplication) -> Bool {
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.realNativePickerCancel(in: app) != nil
-        }, object: nil)
-        guard XCTWaiter.wait(for: [ready], timeout: 5) == .completed,
-              let cancel = realNativePickerCancel(in: app) else { return false }
+        // No predicate polling here: repeated allElementsBoundByIndex queries
+        // into the remote picker destabilize it. The caller's bounded gesture
+        // loop re-checks between attempts.
+        guard let cancel = realNativePickerCancel(in: app) else { return false }
         waitForStableFrame(cancel, timeout: 2)
         let bounds = cancel.frame
         let window = app.windows.firstMatch.frame
@@ -265,11 +271,9 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     private func cancelNativePicker(in app: XCUIApplication) {
-        let presented = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            self.nativePickerIsPresented(in: app)
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [presented], timeout: 45), .completed,
-                       "A native picker must appear before cancellation: \(app.debugDescription)")
+        let browse = app.otherElements["Browse View (Picker)"].firstMatch
+        XCTAssertTrue(browse.waitForExistence(timeout: 45) || nativePickerIsPresented(in: app),
+                      "A native picker must appear before cancellation: \(app.debugDescription)")
         // The iOS 26 picker is full-screen: its Cancel (close) control is the
         // reliable dismissal path, swipe-to-dismiss is not. The exporter may
         // open with the filename keyboard up and only a ghost Cancel over the
@@ -301,10 +305,7 @@ final class HeartSyncFlowUITests: XCTestCase {
             } else {
                 swipeNativePickerDown(in: app)
             }
-            let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
-            }, object: nil)
-            if XCTWaiter.wait(for: [dismissed], timeout: 6) == .completed {
+            if waitNativePickerDismissed(in: app, timeout: 6) {
                 settleProfileAfterNativePicker(in: app)
                 return
             }
@@ -314,7 +315,7 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     private func localDocuments(in app: XCUIApplication) {
-        XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 30),
+        XCTAssertTrue(app.otherElements["Browse View (Picker)"].firstMatch.waitForExistence(timeout: 30),
                       "Native document picker must open")
         // The exporter can open directly in the destination folder with the
         // filename field focused; navigating "back" via the On My iPhone
@@ -369,7 +370,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         // Wait for the actual selectable item rather than taking one early
         // snapshot. Targeted element-type queries only (see above).
         func selectableEntry() -> XCUIElement? {
-            for query in [app.cells, app.staticTexts, app.buttons, app.otherElements] {
+            for query in [app.cells, app.staticTexts] {
                 if let entry = query.matching(predicate).allElementsBoundByIndex
                     .first(where: { $0.exists && $0.isHittable }) {
                     return entry
