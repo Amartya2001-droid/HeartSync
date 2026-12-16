@@ -215,12 +215,11 @@ final class HeartSyncFlowUITests: XCTestCase {
     /// and its frame can be reported in a uniformly scaled window, so
     /// normalize the frame through the reported window and map it onto the
     /// application frame. Returns false if no usable Cancel frame is exposed.
-    private func tapNativePickerCancel(in app: XCUIApplication) -> Bool {
-        // No predicate polling here: repeated allElementsBoundByIndex queries
-        // into the remote picker destabilize it. The caller's bounded gesture
-        // loop re-checks between attempts.
-        guard let cancel = realNativePickerCancel(in: app) else { return false }
-        waitForStableFrame(cancel, timeout: 2)
+    private func tapNativePickerCancel(_ cancel: XCUIElement, in app: XCUIApplication) -> Bool {
+        // Single query, single frame read, no polling: repeated
+        // allElementsBoundByIndex / frame queries into the remote picker
+        // during its transitions fail on stale AX elements. The caller's
+        // bounded gesture loop re-checks between attempts.
         let bounds = cancel.frame
         let window = app.windows.firstMatch.frame
         guard window.width > 0, window.height > 0, window.contains(bounds) else { return false }
@@ -290,7 +289,7 @@ final class HeartSyncFlowUITests: XCTestCase {
             // folder the exporter shows Back/More/Save and no Cancel at all;
             // navigating back to the picker root is where Cancel appears.
             let back = app.buttons["BackButton"]
-            if realNativePickerCancel(in: app) != nil, tapNativePickerCancel(in: app) {
+            if let cancel = realNativePickerCancel(in: app), tapNativePickerCancel(cancel, in: app) {
                 // tapped; dismissal is observed below
             } else if !keyboardDismissed, app.keyboards.firstMatch.exists,
                       app.keyboards.firstMatch.buttons["Done"].exists,
