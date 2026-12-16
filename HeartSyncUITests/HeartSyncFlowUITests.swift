@@ -213,12 +213,23 @@ final class HeartSyncFlowUITests: XCTestCase {
         return true
     }
 
+    /// Browse View frame in application coordinates. Hosted iOS 26 snapshots
+    /// can report the whole window at half size, so element frames must be
+    /// scaled through the reported window before mixing with app coordinates
+    /// (an unscaled sheet top of 20 put the grabber drag in the status bar).
+    private func nativePickerSheetTop(in app: XCUIApplication) -> CGFloat {
+        let browse = app.otherElements["Browse View (Picker)"].firstMatch
+        let window = app.windows.firstMatch.frame
+        guard browse.exists, window.height > 0 else { return 0 }
+        return browse.frame.minY / window.height * app.frame.height
+    }
+
     private func swipeNativePickerDown(in app: XCUIApplication) {
         // Drag from the sheet's grabber (just below the Browse View top edge)
         // with enough velocity to fling the sheet; a slow drag starting in
         // the navigation bar is consumed without dismissing.
         let application = app.frame
-        let sheetTop = app.otherElements["Browse View (Picker)"].firstMatch.frame.minY
+        let sheetTop = nativePickerSheetTop(in: app)
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let startY = sheetTop > 0 ? sheetTop + 8 : application.height * 0.08
         let start = origin.withOffset(CGVector(dx: application.width * 0.5, dy: startY))
@@ -229,7 +240,7 @@ final class HeartSyncFlowUITests: XCTestCase {
     /// Tap the dimmed area above the picker sheet, which dismisses a
     /// page-sheet presentation. Returns false when the sheet is full-height.
     private func tapAboveNativePicker(in app: XCUIApplication) -> Bool {
-        let sheetTop = app.otherElements["Browse View (Picker)"].firstMatch.frame.minY
+        let sheetTop = nativePickerSheetTop(in: app)
         guard sheetTop > 16 else { return false }
         let application = app.frame
         app.coordinate(withNormalizedOffset: .zero)
