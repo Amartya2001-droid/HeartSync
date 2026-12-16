@@ -214,11 +214,28 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     private func swipeNativePickerDown(in app: XCUIApplication) {
+        // Drag from the sheet's grabber (just below the Browse View top edge)
+        // with enough velocity to fling the sheet; a slow drag starting in
+        // the navigation bar is consumed without dismissing.
         let application = app.frame
+        let sheetTop = app.otherElements["Browse View (Picker)"].firstMatch.frame.minY
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let start = origin.withOffset(CGVector(dx: application.width * 0.5, dy: application.height * 0.08))
+        let startY = sheetTop > 0 ? sheetTop + 8 : application.height * 0.08
+        let start = origin.withOffset(CGVector(dx: application.width * 0.5, dy: startY))
         let end = origin.withOffset(CGVector(dx: application.width * 0.5, dy: application.height * 0.97))
-        start.press(forDuration: 0.1, thenDragTo: end)
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 1200, thenHoldForDuration: 0)
+    }
+
+    /// Tap the dimmed area above the picker sheet, which dismisses a
+    /// page-sheet presentation. Returns false when the sheet is full-height.
+    private func tapAboveNativePicker(in app: XCUIApplication) -> Bool {
+        let sheetTop = app.otherElements["Browse View (Picker)"].firstMatch.frame.minY
+        guard sheetTop > 16 else { return false }
+        let application = app.frame
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: application.width * 0.5, dy: sheetTop / 2))
+            .tap()
+        return true
     }
 
     private func cancelNativePicker(in app: XCUIApplication) {
@@ -234,24 +251,25 @@ final class HeartSyncFlowUITests: XCTestCase {
         // can be swiped away or a real Cancel appears. Each attempt picks the
         // applicable gesture from the observed state and waits for actual
         // dismissal before trying the next.
-        for attempt in 1...4 {
-            if realNativePickerCancel(in: app) != nil {
-                XCTAssertTrue(tapNativePickerCancel(in: app),
-                              "Native picker must expose a usable Cancel frame: \(app.debugDescription)")
-            } else if app.keyboards.firstMatch.exists {
-                let done = app.keyboards.firstMatch.buttons["Done"]
-                if done.exists && done.isHittable {
-                    done.tap()
-                } else {
-                    swipeNativePickerDown(in: app)
-                }
+        for attempt in 1...5 {
+            // A real Cancel can appear/disappear as the toolbar settles (the
+            // ghost-over-More race), so a failed Cancel tap is not fatal:
+            // fall through to the next gesture on the next attempt.
+            if realNativePickerCancel(in: app) != nil, tapNativePickerCancel(in: app) {
+                // tapped; dismissal is observed below
+            } else if app.keyboards.firstMatch.exists,
+                      app.keyboards.firstMatch.buttons["Done"].exists,
+                      app.keyboards.firstMatch.buttons["Done"].isHittable {
+                app.keyboards.firstMatch.buttons["Done"].tap()
+            } else if attempt == 3, tapAboveNativePicker(in: app) {
+                // tapped dimming area; dismissal is observed below
             } else {
                 swipeNativePickerDown(in: app)
             }
             let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
             }, object: nil)
-            if XCTWaiter.wait(for: [dismissed], timeout: 8) == .completed {
+            if XCTWaiter.wait(for: [dismissed], timeout: 6) == .completed {
                 settleProfileAfterNativePicker(in: app)
                 return
             }

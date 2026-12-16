@@ -56,6 +56,10 @@ the picker helpers, and the fixes applied:
   exists, and only then swipes/taps Cancel, observing dismissal each time.
   Folder navigation likewise treats "already in the destination folder"
   (filename field / Save visible) as arrival instead of tapping Back.
+  A further run showed the exporter with no keyboard and no real Cancel at
+  all, and a race where the ghost briefly counted as real before More
+  entered the tree: a failed Cancel tap now falls through to keyboard-Done,
+  dimming-area tap and a fast grabber swipe instead of failing the test.
 - **Cold simulator**: CI now boots the selected simulator and waits for
   `bootstatus` before running tests, like the captures workflow already did.
 
