@@ -142,6 +142,23 @@ final class HeartSyncStoreTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
     }
 
+    func testBackupPickerFixtureCleanupRemovesOnlyQAFixtures() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let qa = folder.appendingPathComponent("HeartSync-QA-" + UUID().uuidString + ".json")
+        let qaExport = folder.appendingPathComponent("HeartSync-QA-export-" + UUID().uuidString + ".json")
+        let userBackup = folder.appendingPathComponent("HeartSync-backup.json")
+        let other = folder.appendingPathComponent("notes.txt")
+        for url in [qa, qaExport, userBackup, other] { try Data("{}".utf8).write(to: url) }
+        try HeartSyncUITestBackupFiles.removePreviousFixtures(in: folder)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: qa.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: qaExport.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: userBackup.path),
+                      "Cleanup must never remove a real user backup")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
+    }
+
     func testAppBundlesItsPrivacyManifestWithAppOwnedDefaultsReason() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
         let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])

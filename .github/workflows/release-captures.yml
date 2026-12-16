@@ -2,6 +2,7 @@ name: Release review captures
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/release-captures.yml'
       - 'scripts/release_captures.py'

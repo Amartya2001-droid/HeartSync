@@ -3,14 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="HeartSync privacy policy: local-only shared-device check-ins, no accounts, analytics or tracking.">
 <title>HeartSync Privacy Policy</title>
 <style>
-  body { font-family: -apple-system, system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; color: #1c1c1e; }
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; color: #1c1c1e; background: #fff; }
   h1 { font-size: 1.6rem; } h2 { font-size: 1.15rem; margin-top: 1.8rem; }
-  .todo { background: #fff3cd; padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
+  a { color: #8a1c24; }
+  a:focus-visible { outline: 3px solid #8a1c24; outline-offset: 2px; }
+  .todo { background: #fff3cd; color: #4d3a00; padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #f2f2f7; background: #1c1c1e; }
+    a { color: #ffb3ab; }
+    a:focus-visible { outline-color: #ffb3ab; }
+    .todo { background: #4d3a00; color: #fff3cd; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
+<main>
 <h1>HeartSync Privacy Policy</h1>
 <p><strong>Effective date:</strong> <span class="todo">[AMARTYA: set on publication]</span><br>
 <strong>Publisher:</strong> <span class="todo">[AMARTYA: legal name / publisher identity]</span><br>
@@ -69,5 +83,6 @@ ships.</p>
 <p><span class="todo">[AMARTYA: review against the final signed build and App
 Store privacy answers before publishing. This page is a draft until the
 fields above are filled and you approve it.]</span></p>
+</main>
 </body>
 </html>
