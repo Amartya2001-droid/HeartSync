@@ -1,7 +1,4 @@
 import SwiftUI
-#if DEBUG
-import UIKit
-#endif
 
 @main
 struct HeartSyncApp: App {
@@ -13,10 +10,10 @@ struct HeartSyncApp: App {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("--ui-testing") {
-            // Deterministic UI tests: sheet/tab transitions complete without
-            // animation timing races on hosted simulators. DEBUG + explicit
-            // UI-testing launch only; Release behaviour is unchanged.
-            UIView.setAnimationsEnabled(false)
+            // NOTE: do not disable UIView animations here. It was tried for
+            // determinism and picker presentation/dismissal on hosted
+            // simulators got worse (stale remote AX elements), presumably
+            // because presentation controllers rely on animation completion.
             let suite = "HeartSync.UITests"
             storage = UserDefaults(suiteName: suite)!
             if arguments.contains("--reset") { storage.removePersistentDomain(forName: suite) }
