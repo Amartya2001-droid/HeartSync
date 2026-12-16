@@ -137,17 +137,32 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     private func tapVisibleNativeLabel(_ label: String, in app: XCUIApplication) -> Bool {
-        let candidates = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", label, label))
-        if let element = candidates.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
-            element.tap()
-            return true
+        // Targeted element-type queries only: broad descendants(.any)
+        // snapshots into the remote Files process can fail hard while the
+        // picker transitions ("Failed to resolve remote element AX element").
+        let predicate = NSPredicate(format: "label == %@ OR identifier == %@", label, label)
+        for query in [app.buttons, app.cells, app.staticTexts, app.otherElements] {
+            if let element = query.matching(predicate).allElementsBoundByIndex
+                .first(where: { $0.exists && $0.isHittable }) {
+                element.tap()
+                return true
+            }
         }
         return false
     }
 
+    private func nativeLabelIsHittable(_ label: String, in app: XCUIApplication) -> Bool {
+        let predicate = NSPredicate(format: "label == %@ OR identifier == %@", label, label)
+        return [app.buttons, app.cells, app.staticTexts, app.otherElements].contains { query in
+            query.matching(predicate).allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
+        }
+    }
+
     private func nativePickerCancel(in app: XCUIApplication) -> XCUIElement {
         // iOS 26 can expose the same native toolbar action as Button or Other.
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+        // Targeted queries only (see tapVisibleNativeLabel).
+        let other = app.otherElements.matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
+        return other.exists ? other : app.buttons["Cancel"]
     }
 
     /// The exporter's picker can expose a ghost "Cancel" Other whose frame
@@ -156,9 +171,9 @@ final class HeartSyncFlowUITests: XCTestCase {
     /// 2026-12-16: Cancel and OverflowBarButtonItem both at (236.5, 60)).
     /// A real Cancel is a Button, or an Other not coincident with More.
     private func realNativePickerCancel(in app: XCUIApplication) -> XCUIElement? {
-        let candidates = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Cancel"))
-            .allElementsBoundByIndex
+        let predicate = NSPredicate(format: "label == %@", "Cancel")
+        let candidates = (app.buttons.matching(predicate).allElementsBoundByIndex
+            + app.otherElements.matching(predicate).allElementsBoundByIndex)
             .filter { $0.exists && $0.frame.width > 0 && $0.frame.height > 0 }
         if let button = candidates.first(where: { $0.elementType == .button }) { return button }
         let more = app.buttons.matching(NSPredicate(format: "label == %@", "More")).firstMatch
@@ -323,18 +338,14 @@ final class HeartSyncFlowUITests: XCTestCase {
             let targets = ["HeartSync", "On My iPhone", "Locations", "Browse"]
                 .filter { $0 == "HeartSync" || !attempted.contains($0) }
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                targets.contains { label in
-                    app.descendants(matching: .any)
-                        .matching(NSPredicate(format: "label == %@ OR identifier == %@", label, label))
-                        .allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
-                }
+                targets.contains { self.nativeLabelIsHittable($0, in: app) }
             }, object: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed,
                            "Picker must expose a local navigation target: \(app.debugDescription)")
             if tapVisibleNativeLabel("HeartSync", in: app) {
                 // Folder contents enumerate after navigation; callers wait for
                 // the specific file / save action they need.
-                waitForStableFrame(nativePickerCancel(in: app), timeout: 2)
+                waitForStableFrame(app.otherElements["Browse View (Picker)"].firstMatch, timeout: 2)
                 return
             }
             var tapped = false
@@ -354,15 +365,24 @@ final class HeartSyncFlowUITests: XCTestCase {
         localDocuments(in: app)
         let predicate = excluded.isEmpty ? NSPredicate(format: "label BEGINSWITH %@", stem) :
             NSPredicate(format: "label BEGINSWITH %@ AND NOT label BEGINSWITH %@", stem, excluded)
-        let entries = app.descendants(matching: .any).matching(predicate)
         // File Provider enumeration continues after folder navigation finishes.
-        // Wait for the actual selectable item rather than taking one early snapshot.
+        // Wait for the actual selectable item rather than taking one early
+        // snapshot. Targeted element-type queries only (see above).
+        func selectableEntry() -> XCUIElement? {
+            for query in [app.cells, app.staticTexts, app.buttons, app.otherElements] {
+                if let entry = query.matching(predicate).allElementsBoundByIndex
+                    .first(where: { $0.exists && $0.isHittable }) {
+                    return entry
+                }
+            }
+            return nil
+        }
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            entries.allElementsBoundByIndex.contains(where: { $0.exists && $0.isHittable })
+            selectableEntry() != nil
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed,
                        "Native file must become selectable: \(stem)")
-        guard let entry = entries.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) else {
+        guard let entry = selectableEntry() else {
             XCTFail("Native picker did not expose \(stem): \(app.debugDescription)")
             return
         }

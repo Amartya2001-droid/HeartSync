@@ -66,7 +66,10 @@ the picker helpers, and the fixes applied:
   The exporter inside a folder shows Back/More/Save with no Cancel and is
   not swipe-dismissed by synthesized drags, so cancellation now navigates
   Back toward the picker root, where Cancel appears, before falling back
-  to dimming-area/grabber gestures.
+  to dimming-area/grabber gestures. Broad `descendants(.any)` snapshots
+  into the remote Files process also intermittently failed hard
+  ("Failed to resolve remote element AX element") during picker
+  transitions, so picker queries are now targeted by element type.
 - **Cold simulator**: CI now boots the selected simulator and waits for
   `bootstatus` before running tests, like the captures workflow already did.
 
