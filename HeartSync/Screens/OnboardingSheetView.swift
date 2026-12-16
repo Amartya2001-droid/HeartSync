@@ -129,23 +129,12 @@ struct OnboardingSheetView: View {
 
                     switch mode {
                     case .welcome:
+                        primaryButton
                         onboardingSteps
                     case .emptyHistory:
                         recoveryCards
+                        primaryButton
                     }
-
-                    Button {
-                        primaryAction()
-                    } label: {
-                        Text(header.actionTitle)
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(HeartSyncTheme.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("onboarding.primary")
                 }
                 .padding(20)
             }
@@ -171,6 +160,21 @@ struct OnboardingSheetView: View {
                 Text("This replaces the saved profile, current draft, and check-in history on this device with fictional examples.")
             }
         }
+    }
+
+    private var primaryButton: some View {
+        Button {
+            primaryAction()
+        } label: {
+            Text(header.actionTitle)
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .background(HeartSyncTheme.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("onboarding.primary")
     }
 
     @ViewBuilder

@@ -517,10 +517,15 @@ final class HeartSyncFlowUITests: XCTestCase {
         let disclosure = app.staticTexts["brand.privacy"]
         XCTAssertTrue(disclosure.exists)
         XCTAssertTrue(disclosure.label.contains("same device"))
-        screenshot(app, name: "Welcome brand and shared-device disclosure")
         let start = app.buttons["onboarding.primary"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
-        reveal(start, in: app)
+        let viewport = app.scrollViews["onboarding.scroll"]
+        XCTAssertTrue(viewport.exists)
+        XCTAssertTrue(start.isHittable, "The first check-in should be reachable without scrolling")
+        XCTAssertTrue(viewport.frame.contains(start.frame), "The entire Start button should be onscreen")
+        XCTAssertLessThanOrEqual(disclosure.frame.maxY, start.frame.minY,
+                                 "Present the shared-device disclosure before Start")
+        screenshot(app, name: "Welcome disclosure and Start action without scrolling")
         start.tap()
         XCTAssertTrue(app.navigationBars["Check-In"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["checkIn.save"].exists)
