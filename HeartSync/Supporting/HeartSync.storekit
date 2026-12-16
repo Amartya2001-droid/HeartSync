@@ -1,0 +1,37 @@
+{
+  "identifier": "B1ED826E-BEA4-418B-9F03-6B29CEFDD6D0",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "EA0FA79B-3A0E-4739-9670-3823029ECA2E",
+      "localizations": [
+        {
+          "description": "Extended 30-day trends: energy and connection averages for both of you, days checked in together, and week-over-week connection change.",
+          "displayName": "HeartSync Premium",
+          "locale": "en_CA"
+        }
+      ],
+      "productID": "com.amartyakarmakar.heartsync.premium",
+      "referenceName": "HeartSync Premium",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "E50826BD-21C1-41B6-A0F1-19F3B91626DA",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_lastSynchronizedDate": 0,
+    "_locale": "en_CA",
+    "_storeKitErrors": [],
+    "_storefront": "CAN",
+    "_storefrontCountryCode": "CAN",
+    "_timeRate": 1
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

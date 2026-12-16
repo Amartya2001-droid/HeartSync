@@ -46,14 +46,41 @@ Copy source: [APP_STORE_COPY.json](APP_STORE_COPY.json). Screenshots:
 
 ## Age rating / review notes (draft)
 
-- No user-generated content leaves the device; no accounts, chat, web views
-  or purchases. Expected rating 4+; answer the questionnaire truthfully at
-  submission.
+- No user-generated content leaves the device; no accounts, chat or web
+  views. One optional one-time in-app purchase (below). Expected rating 4+;
+  answer the questionnaire truthfully at submission.
 - Review note draft: "HeartSync is a shared-device couples check-in. No
   account or login is required or available. To see sample content, load the
   explicitly fictional sample data from Profile. Check-ins are stored only
   on device; JSON backup export/restore is user-initiated from
-  Profile → Data safety."
+  Profile → Data safety. HeartSync Premium is an optional one-time
+  non-consumable in-app purchase (extended 30-day trends) under
+  Profile → HeartSync Premium; the free core needs no purchase."
+
+## In-app purchase: HeartSync Premium (Amartya's App Store Connect steps)
+
+- Product ID: `com.amartyakarmakar.heartsync.premium`, non-consumable,
+  one-time. Proposed price CAD $9.99 — the app displays whatever price
+  StoreKit returns and hard-codes none.
+- Unlocks exactly: extended trends (30-day energy/connection averages for
+  both people, days checked in together, week-over-week average-connection
+  change). Check-in, Moments, weekly summary and backup export/import stay
+  free. No account/sync is added.
+- **Not created yet.** Before submission Amartya must: accept the Paid Apps
+  agreement and complete tax/banking in App Store Connect; create the IAP
+  with the product ID, display name/description from APP_STORE_COPY.json
+  (`in_app_purchase`) and CAD $9.99 pricing; add an IAP review screenshot
+  (the Profile → HeartSync Premium paywall) and review notes; attach the
+  IAP to the app version so it is reviewed with it.
+- Paywall Terms/Privacy links are marked "pending publication" in-app;
+  publish the real URLs (above) and wire them in before release — do not
+  submit with placeholder legal links if review requires them.
+- App Privacy: purchases are processed by Apple via StoreKit; the app
+  stores only a local entitlement-cache boolean and sends the developer
+  nothing. Re-verify the "Data Not Collected" answers against the shipped
+  binary at submission rather than assuming.
+- Local testing: `HeartSync/Supporting/HeartSync.storekit` (Canadian
+  storefront, 9.99) is wired into the shared scheme's Run action.
 
 ## Screenshots
 
@@ -74,5 +101,7 @@ approves them. Fictional data only.
    (see RELEASE_CHECKLIST.md). Export options:
    `release/ExportOptions.plist` (team `T8K9L82F82`, unconfirmed).
 4. Device + VoiceOver pass on the TestFlight build (RELEASE_CHECKLIST.md).
-5. Complete listing, privacy answers, age rating; submit for review.
+5. Complete listing, privacy answers, age rating, and the Premium IAP
+   (Paid Apps agreement/tax/banking, product, pricing, review screenshot);
+   submit for review with the IAP attached.
 6. Only after a real distribution URL exists, record it in README.

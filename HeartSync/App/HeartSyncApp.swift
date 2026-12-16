@@ -3,6 +3,8 @@ import SwiftUI
 @main
 struct HeartSyncApp: App {
     @StateObject private var store: HeartSyncStore
+    @StateObject private var storeManager: StoreManager
+    @Environment(\.scenePhase) private var scenePhase
     private let defaults: UserDefaults
 
     init() {
@@ -59,13 +61,31 @@ struct HeartSyncApp: App {
         }
         #endif
         _store = StateObject(wrappedValue: initialStore)
+        // StoreKit listener + entitlement check start at launch. UI tests use
+        // an isolated defaults suite and never talk to the App Store.
+        #if DEBUG
+        let autostartStore = !arguments.contains("--ui-testing")
+        #else
+        let autostartStore = true
+        #endif
+        _storeManager = StateObject(
+            wrappedValue: StoreManager(defaults: storage, autostart: autostartStore)
+        )
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(store)
+                .environmentObject(storeManager)
                 .defaultAppStorage(defaults)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Verified entitlements are the source of truth; re-check them
+            // whenever the app returns to the foreground.
+            if phase == .active {
+                Task { await storeManager.refreshEntitlements() }
+            }
         }
     }
 }

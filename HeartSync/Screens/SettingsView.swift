@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var store: HeartSyncStore
+    @EnvironmentObject private var storeManager: StoreManager
     @AppStorage("heartsync.shouldShowOnboarding") private var shouldShowOnboarding = true
     @FocusState private var profileField: ProfileField?
     private enum ProfileField: Hashable { case name, milestone, focus, backup }
@@ -118,6 +119,23 @@ struct SettingsView: View {
                         shouldShowOnboarding = true
                         saveMessage = "Onboarding will open again."
                     }
+                }
+
+                Section("HeartSync Premium") {
+                    NavigationLink {
+                        PremiumView()
+                    } label: {
+                        Label(
+                            storeManager.isPremium
+                                ? "Premium unlocked — extended trends"
+                                : "Unlock extended trends",
+                            systemImage: "sparkles"
+                        )
+                    }
+                    .accessibilityIdentifier("premium.open")
+                    Text("Check-in, Moments, the weekly summary and backup export/import stay free. Premium is a one-time purchase that adds 30-day extended trends.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("Share weekly summary") {
