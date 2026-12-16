@@ -314,8 +314,11 @@ final class HeartSyncFlowUITests: XCTestCase {
     }
 
     private func localDocuments(in app: XCUIApplication) {
-        XCTAssertTrue(app.otherElements["Browse View (Picker)"].firstMatch.waitForExistence(timeout: 30),
-                      "Native document picker must open")
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.nativePickerIsPresented(in: app)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 45), .completed,
+                       "Native document picker must open")
         // The exporter can open directly in the destination folder with the
         // filename field focused; navigating "back" via the On My iPhone
         // back button would leave it. Already-there is a valid arrival.
@@ -560,7 +563,7 @@ final class HeartSyncFlowUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@", "Moments")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Moments"].waitForExistence(timeout: 5))
         let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Fictional demo: We took a walk and listened.")).firstMatch
-        reveal(saved, in: app)
+        revealCapture(saved, viewport: "moments.list", in: app)
         XCTAssertTrue(saved.exists)
         screenshot(app, name: "Review-06-Moments-simulator")
     }

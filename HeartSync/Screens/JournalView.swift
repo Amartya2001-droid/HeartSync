@@ -205,6 +205,7 @@ struct JournalView: View {
             }
             .scrollContentBackground(.hidden)
             .background(HeartSyncTheme.background.ignoresSafeArea())
+            .accessibilityIdentifier("moments.list")
             .navigationTitle("Moments")
             .searchable(text: $searchText, prompt: "Search notes or intentions")
             .confirmationDialog("Delete selected moments?", isPresented: $confirmingDeletion, titleVisibility: .visible) {
