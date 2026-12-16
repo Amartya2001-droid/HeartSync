@@ -14,6 +14,7 @@ struct HeartSyncPreview<Content: View>: View {
     var body: some View {
         content()
             .environmentObject(context.store)
+            .environmentObject(context.storeManager)
             .defaultAppStorage(context.defaults)
     }
 }
@@ -23,11 +24,14 @@ struct HeartSyncPreview<Content: View>: View {
 private final class HeartSyncPreviewContext: ObservableObject {
     let defaults: UserDefaults
     let store: HeartSyncStore
+    let storeManager: StoreManager
 
     init(emptyHistory: Bool) {
         let defaults = HeartSyncStore.makePreviewDefaults()
         self.defaults = defaults
         store = HeartSyncStore.makePreview(defaults: defaults, emptyHistory: emptyHistory)
+        // Previews never talk to the App Store.
+        storeManager = StoreManager(defaults: defaults, autostart: false)
     }
 }
 
