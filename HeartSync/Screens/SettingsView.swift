@@ -25,6 +25,9 @@ struct SettingsView: View {
     @State private var showClearHistoryConfirmation = false
     @State private var showRecoveryResetConfirmation = false
     @State private var showRestoreBackupConfirmation = false
+    @State private var exportPassphrase = ""
+    @State private var exportPassphraseConfirm = ""
+    @State private var unlockPassphrase = ""
 
     var body: some View {
         NavigationStack {
@@ -222,11 +225,39 @@ struct SettingsView: View {
                         // exporter with a nil document and no presentation.
                         DispatchQueue.main.async { showBackupExporter = true }
                     } label: {
-                        Label("Save backup file", systemImage: "square.and.arrow.up")
+                        Label("Save backup file (unencrypted JSON)", systemImage: "square.and.arrow.up")
                     }
                     .disabled(store.recoveryMessage != nil || isReadingBackupFile)
                     .accessibilityIdentifier("backup.exportFile")
                     .accessibilityHint("Opens the Files save panel. The backup is readable JSON containing both responses; review the destination before saving.")
+
+                    SecureField("Backup passphrase (at least 8 characters)", text: $exportPassphrase)
+                        .textContentType(.newPassword)
+                        .accessibilityIdentifier("backup.exportPassphrase")
+                    SecureField("Confirm passphrase", text: $exportPassphraseConfirm)
+                        .textContentType(.newPassword)
+                        .accessibilityIdentifier("backup.exportPassphraseConfirm")
+                    Button {
+                        guard exportPassphrase == exportPassphraseConfirm else {
+                            backupFileMessage = "The passphrases do not match. Nothing was saved."
+                            return
+                        }
+                        do {
+                            backupDocument = try store.prepareEncryptedBackupFile(passphrase: exportPassphrase)
+                            exportPassphrase = ""
+                            exportPassphraseConfirm = ""
+                            showBackupExporter = true
+                        } catch {
+                            backupFileMessage = error.localizedDescription
+                        }
+                    } label: {
+                        Label("Save encrypted backup file", systemImage: "lock.shield")
+                    }
+                    .disabled(store.recoveryMessage != nil || isReadingBackupFile || exportPassphrase.count < 8)
+                    .accessibilityIdentifier("backup.exportEncryptedFile")
+                    Text("Encrypted backups use AES-256-GCM with a passphrase only you know. HeartSync never stores it, and a lost passphrase cannot be recovered.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
 
                     Button {
                         profileField = nil
@@ -255,7 +286,7 @@ struct SettingsView: View {
                             .accessibilityIdentifier("backup.verificationStatus")
                     }
 
-                    Text("Files contain both responses as readable JSON. Review the destination before saving or sharing. Opening a file only loads a preview; it does not restore data.")
+                    Text("Unencrypted files contain both responses as readable JSON; encrypted files can only be opened with their passphrase. Review the destination before saving or sharing. Opening a file only loads a preview; it does not restore data.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     if isReadingBackupFile { ProgressView("Reading backup file…") }
@@ -306,6 +337,25 @@ struct SettingsView: View {
                     Text(store.backupPreviewSummary(for: backupImportText))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+
+                    if store.isEncryptedBackupText(backupImportText) {
+                        SecureField("Backup passphrase", text: $unlockPassphrase)
+                            .textContentType(.password)
+                            .accessibilityIdentifier("backup.unlockPassphrase")
+                        Button {
+                            do {
+                                backupImportText = try store.unlockEncryptedBackupText(backupImportText, passphrase: unlockPassphrase)
+                                unlockPassphrase = ""
+                                backupRestoreMessage = "Backup unlocked for review. Nothing has been restored yet."
+                            } catch {
+                                backupRestoreMessage = error.localizedDescription
+                            }
+                        } label: {
+                            Label("Unlock backup", systemImage: "lock.open")
+                        }
+                        .disabled(unlockPassphrase.isEmpty || isReadingBackupFile)
+                        .accessibilityIdentifier("backup.unlock")
+                    }
 
                     Button {
                         backupRestoreMessage = ""
@@ -629,7 +679,7 @@ struct SettingsView: View {
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     return try HeartSyncBackupDocument.readContents(from: url)
                 }.value
-                guard store.canReviewBackupText(text) else { throw BackupFileError.invalidBackup }
+                guard store.canReviewBackupText(text) || store.isEncryptedBackupText(text) else { throw BackupFileError.invalidBackup }
                 backupImportText = text
                 backupFileMessage = "File loaded for review. Saved data has not changed. Read the preview, then choose Restore reviewed backup if you want to replace local data."
             } catch {
