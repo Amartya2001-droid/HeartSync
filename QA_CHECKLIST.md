@@ -47,6 +47,15 @@ the picker helpers, and the fixes applied:
   DEBUG UI-testing harness now removes only its own QA fixtures on
   `--reset` (unit-tested to never touch real backups), and disables
   animations under `--ui-testing` so sheet/tab transitions are deterministic.
+- **Ghost Cancel in the exporter** (found when removing retries exposed it
+  on 2026-12-16: same head passed the PR run, failed the push run): the
+  exporter can open in the destination folder with the filename keyboard up,
+  exposing a "Cancel" Other whose frame exactly overlaps the overflow
+  ("More") button — tapping it taps More. Cancellation now ignores a Cancel
+  coincident with More, dismisses the keyboard first when no real Cancel
+  exists, and only then swipes/taps Cancel, observing dismissal each time.
+  Folder navigation likewise treats "already in the destination folder"
+  (filename field / Save visible) as arrival instead of tapping Back.
 - **Cold simulator**: CI now boots the selected simulator and waits for
   `bootstatus` before running tests, like the captures workflow already did.
 

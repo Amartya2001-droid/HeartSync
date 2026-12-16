@@ -150,6 +150,22 @@ final class HeartSyncFlowUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Cancel")).firstMatch
     }
 
+    /// The exporter's picker can expose a ghost "Cancel" Other whose frame
+    /// exactly overlaps the overflow ("More") button while the filename
+    /// keyboard is up; tapping it taps More, not Cancel (observed in CI
+    /// 2026-12-16: Cancel and OverflowBarButtonItem both at (236.5, 60)).
+    /// A real Cancel is a Button, or an Other not coincident with More.
+    private func realNativePickerCancel(in app: XCUIApplication) -> XCUIElement? {
+        let candidates = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Cancel"))
+            .allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.width > 0 && $0.frame.height > 0 }
+        if let button = candidates.first(where: { $0.elementType == .button }) { return button }
+        let more = app.buttons.matching(NSPredicate(format: "label == %@", "More")).firstMatch
+        let moreFrame = more.exists ? more.frame : .zero
+        return candidates.first { $0.frame != moreFrame }
+    }
+
     private func nativePickerIsPresented(in app: XCUIApplication) -> Bool {
         nativePickerCancel(in: app).exists ||
             app.otherElements["Browse View (Picker)"].firstMatch.exists ||
@@ -178,11 +194,11 @@ final class HeartSyncFlowUITests: XCTestCase {
     /// normalize the frame through the reported window and map it onto the
     /// application frame. Returns false if no usable Cancel frame is exposed.
     private func tapNativePickerCancel(in app: XCUIApplication) -> Bool {
-        let cancel = nativePickerCancel(in: app)
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            cancel.exists && cancel.frame.width > 0 && cancel.frame.height > 0
+            self.realNativePickerCancel(in: app) != nil
         }, object: nil)
-        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed else { return false }
+        guard XCTWaiter.wait(for: [ready], timeout: 5) == .completed,
+              let cancel = realNativePickerCancel(in: app) else { return false }
         waitForStableFrame(cancel, timeout: 2)
         let bounds = cancel.frame
         let window = app.windows.firstMatch.frame
@@ -212,20 +228,30 @@ final class HeartSyncFlowUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [presented], timeout: 45), .completed,
                        "A native picker must appear before cancellation: \(app.debugDescription)")
         // The iOS 26 picker is full-screen: its Cancel (close) control is the
-        // reliable dismissal path, swipe-to-dismiss is not. Try Cancel first,
-        // then a swipe, then Cancel again with freshly read frames, observing
-        // actual dismissal after each gesture before trying the next.
-        for attempt in 1...3 {
-            if attempt == 2 {
-                swipeNativePickerDown(in: app)
-            } else {
+        // reliable dismissal path, swipe-to-dismiss is not. The exporter may
+        // open with the filename keyboard up and only a ghost Cancel over the
+        // More button; then the keyboard must be dismissed before the sheet
+        // can be swiped away or a real Cancel appears. Each attempt picks the
+        // applicable gesture from the observed state and waits for actual
+        // dismissal before trying the next.
+        for attempt in 1...4 {
+            if realNativePickerCancel(in: app) != nil {
                 XCTAssertTrue(tapNativePickerCancel(in: app),
                               "Native picker must expose a usable Cancel frame: \(app.debugDescription)")
+            } else if app.keyboards.firstMatch.exists {
+                let done = app.keyboards.firstMatch.buttons["Done"]
+                if done.exists && done.isHittable {
+                    done.tap()
+                } else {
+                    swipeNativePickerDown(in: app)
+                }
+            } else {
+                swipeNativePickerDown(in: app)
             }
             let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !self.nativePickerIsPresented(in: app) && app.navigationBars["Profile"].exists
             }, object: nil)
-            if XCTWaiter.wait(for: [dismissed], timeout: 10) == .completed {
+            if XCTWaiter.wait(for: [dismissed], timeout: 8) == .completed {
                 settleProfileAfterNativePicker(in: app)
                 return
             }
@@ -237,6 +263,18 @@ final class HeartSyncFlowUITests: XCTestCase {
     private func localDocuments(in app: XCUIApplication) {
         XCTAssertTrue(nativePickerCancel(in: app).waitForExistence(timeout: 30),
                       "Native document picker must open")
+        // The exporter can open directly in the destination folder with the
+        // filename field focused; navigating "back" via the On My iPhone
+        // back button would leave it. Already-there is a valid arrival.
+        let filename = app.textFields["DOCPicker.filenameTextField"]
+        let saveVisible = ["Export", "Save", "Move"].contains { name in
+            let button = app.buttons[name].firstMatch
+            return button.exists && button.isHittable
+        }
+        let inHeartSyncFolder = app.buttons
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "HeartSync, Actions"))
+            .firstMatch.exists
+        if filename.exists || saveVisible || inHeartSyncFolder { return }
         // File Provider navigation is asynchronous: after each tap the next
         // location list enumerates over time. Wait for an actual hittable
         // target before every tap (the previous one-shot checks could burn
