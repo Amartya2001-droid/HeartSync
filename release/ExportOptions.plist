@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Export options for a signed App Store Connect / TestFlight archive.
+     teamID below is the DEVELOPMENT_TEAM already in the Xcode project
+     (T8K9L82F82); it is UNCONFIRMED as Amartya's paid Apple Developer
+     Program team. Confirm it (and the bundle ID registration / App Store
+     Connect app record) before the first archive. signingStyle automatic
+     matches CODE_SIGN_STYLE=Automatic in the project; no entitlements file
+     is needed today (no iCloud, push, app groups or associated domains —
+     file sharing is declared in Info.plist). destination=export writes an
+     .ipa locally; upload is a separate explicit step (TestFlight workflow
+     or Xcode Organizer), never a side effect of exporting. -->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>export</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>teamID</key>
+	<string>T8K9L82F82</string>
+	<key>uploadSymbols</key>
+	<true/>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+	<key>stripSwiftSymbols</key>
+	<true/>
+	<key>compileBitcode</key>
+	<false/>
+</dict>
+</plist>

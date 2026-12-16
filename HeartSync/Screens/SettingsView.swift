@@ -48,9 +48,11 @@ struct SettingsView: View {
                     TextField("Current milestone", text: $milestone)
                         .focused($profileField, equals: .milestone)
                         .accessibilityIdentifier("profile.milestone")
+                        .accessibilityLabel("Current milestone")
                     TextField("Support focus", text: $supportFocus, axis: .vertical)
                         .focused($profileField, equals: .focus)
                         .accessibilityIdentifier("profile.focus")
+                        .accessibilityLabel("Support focus")
 
                     Button("Save profile") {
                         profileField = nil
@@ -217,12 +219,17 @@ struct SettingsView: View {
                             return
                         }
                         backupDocument = document
-                        showBackupExporter = true
+                        // Present on the next run loop, after the document
+                        // state has committed: toggling isPresented in the
+                        // same update as the document can leave SwiftUI's
+                        // exporter with a nil document and no presentation.
+                        DispatchQueue.main.async { showBackupExporter = true }
                     } label: {
                         Label("Save backup file (unencrypted JSON)", systemImage: "square.and.arrow.up")
                     }
                     .disabled(store.recoveryMessage != nil || isReadingBackupFile)
                     .accessibilityIdentifier("backup.exportFile")
+                    .accessibilityHint("Opens the Files save panel. The backup is readable JSON containing both responses; review the destination before saving.")
 
                     SecureField("Backup passphrase (at least 8 characters)", text: $exportPassphrase)
                         .textContentType(.newPassword)
@@ -261,6 +268,7 @@ struct SettingsView: View {
                     }
                     .disabled(isReadingBackupFile)
                     .accessibilityIdentifier("backup.importFile")
+                    .accessibilityHint("Opens the Files picker and loads a preview only. Nothing is restored until you confirm Restore reviewed backup.")
 
                     Button {
                         profileField = nil
@@ -271,6 +279,7 @@ struct SettingsView: View {
                     }
                     .disabled(isReadingBackupFile || store.recoveryMessage != nil)
                     .accessibilityIdentifier("backup.verifyFile")
+                    .accessibilityHint("Re-reads a selected backup file and compares it with current data. It never restores or changes saved data.")
                     if let message = store.backupVerificationMessage {
                         Text(message)
                             .font(.footnote)
@@ -293,6 +302,7 @@ struct SettingsView: View {
                         Label("Copy backup export (JSON)", systemImage: "externaldrive")
                     }
                     .accessibilityIdentifier("backup.copy")
+                    .accessibilityHint("Copies readable JSON containing both responses to this device's clipboard.")
                     if !backupCopyMessage.isEmpty {
                         Text(backupCopyMessage)
                             .font(.footnote)
@@ -308,6 +318,7 @@ struct SettingsView: View {
                         Label("Paste copied backup", systemImage: "doc.on.clipboard")
                     }
                     .accessibilityIdentifier("backup.paste")
+                    .accessibilityHint("Pastes clipboard text into the backup preview below for review. It does not restore anything.")
 
                     TextEditor(text: $backupImportText)
                         .focused($profileField, equals: .backup)
@@ -320,6 +331,7 @@ struct SettingsView: View {
                         )
                         .accessibilityLabel("Backup JSON input")
                         .accessibilityIdentifier("backup.input")
+                        .accessibilityHint("Preview of the backup to review. Editing here does not change saved data until you confirm Restore reviewed backup.")
                         .disabled(isReadingBackupFile)
 
                     Text(store.backupPreviewSummary(for: backupImportText))
@@ -353,6 +365,9 @@ struct SettingsView: View {
                     }
                     .disabled(isReadingBackupFile || backupImportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("backup.restore")
+                    .accessibilityHint(backupImportText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? "Unavailable until a backup preview is loaded above."
+                        : "Asks for confirmation, then replaces local profile, moments and draft with the reviewed backup.")
                     if !backupRestoreMessage.isEmpty {
                         Text(backupRestoreMessage)
                             .font(.footnote)
@@ -379,6 +394,7 @@ struct SettingsView: View {
                     .foregroundStyle(.red)
                     .disabled(store.recoveryMessage != nil)
                     .accessibilityIdentifier("data.clearHistory")
+                    .accessibilityHint("Asks for confirmation, then removes every saved check-in from this device. Backup files elsewhere are not changed.")
                 }
 
                 #if DEBUG
@@ -620,6 +636,12 @@ struct SettingsView: View {
             } message: {
                 Text("This removes every saved check-in from local history but keeps the current profile and draft.")
             }
+            .onChange(of: saveMessage) { _, message in announce(message) }
+            .onChange(of: backupFileMessage) { _, message in announce(message) }
+            .onChange(of: backupRestoreMessage) { _, message in announce(message) }
+            .onChange(of: store.backupVerificationMessage) { _, message in
+                if let message { announce(message) }
+            }
             .onAppear {
                 partnerName = store.partner.name
                 milestone = store.partner.milestone
@@ -627,6 +649,11 @@ struct SettingsView: View {
                 saveMessage = ""
             }
         }
+    }
+
+    private func announce(_ message: String) {
+        guard !message.isEmpty else { return }
+        AccessibilityNotification.Announcement(message).post()
     }
 
     private var backupExportFilename: String {

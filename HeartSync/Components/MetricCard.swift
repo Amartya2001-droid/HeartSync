@@ -11,8 +11,9 @@ struct MetricCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(tint)
+                    .accessibilityHidden(true)
                 Spacer()
                 Text(title.uppercased())
                     .font(.caption.weight(.semibold))
@@ -20,7 +21,7 @@ struct MetricCard: View {
             }
 
             Text(value)
-                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .foregroundStyle(HeartSyncTheme.ink)
 
             Text(detail)

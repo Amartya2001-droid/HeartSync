@@ -19,6 +19,7 @@ struct DashboardView: View {
                                     .font(.callout)
                                     .padding(14)
                                     .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
+                                    .accessibilityLabel("Fictional sample history. Clear it in Profile to start your own story.")
                             }
                             dailyCard(overview)
                             if let entry = overview.today, let summary = CoupleDailySummary(entry: entry), overview.phase != .recovery {
@@ -69,6 +70,7 @@ struct DashboardView: View {
                 .font(.title2.bold())
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("home.phaseTitle")
+                .accessibilityAddTraits(.isHeader)
             if let message = store.recoveryMessage {
                 Text(message).foregroundStyle(.secondary)
             } else {
@@ -106,6 +108,7 @@ struct DashboardView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("home.primaryAction")
+            .accessibilityHint(primaryActionHint(overview.phase))
             if overview.today != nil, overview.phase != .recovery {
                 Button("Edit your reflection") {
                     store.loadTodayCheckInIntoDraft()
@@ -113,14 +116,24 @@ struct DashboardView: View {
                 }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(HeartSyncTheme.ink)
-                .padding(.vertical, 8)
+                .frame(minHeight: 44)
                 .accessibilityIdentifier("home.editReflection")
+                .accessibilityHint("Opens Check-In with today's saved values loaded for editing. Your partner's response is kept.")
             }
         }
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).stroke(HeartSyncTheme.cardBorder))
+    }
+
+    private func primaryActionHint(_ phase: HomeOverview.Phase) -> String {
+        switch phase {
+        case .recovery: return "Opens Profile, where you can restore a backup or start fresh."
+        case .notStarted: return "Opens Check-In to record your own perspective first."
+        case .waitingForPartner: return "Opens the shared check-in so your partner can add their perspective with consent."
+        case .together: return "Opens today's shared check-in and conversation prompt."
+        }
     }
 
     private func progressRow(_ title: String, complete: Bool) -> some View {
@@ -134,6 +147,7 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Take this into your evening", systemImage: "bubble.left.and.bubble.right")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text(summary.conversationPrompt)
                 .font(.title3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -154,7 +168,7 @@ struct DashboardView: View {
                     VStack(spacing: 10) {
                         Text(day.date.formatted(.dateTime.weekday(.narrow))).font(.caption2)
                         Image(systemName: day.entry?.partnerResponse != nil ? "person.2.circle.fill" : day.entry != nil ? "checkmark.circle.fill" : "circle.dotted")
-                            .font(.system(size: 22))
+                            .font(.title2)
                             .foregroundStyle(day.entry == nil ? HeartSyncTheme.ink.opacity(0.35) : HeartSyncTheme.blush)
                     }
                     .frame(maxWidth: .infinity)
@@ -183,7 +197,9 @@ struct DashboardView: View {
             Button("All moments") { selectedTab = .moments }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(HeartSyncTheme.ink)
+                .frame(minHeight: 44)
                 .accessibilityIdentifier("home.allMoments")
+                .accessibilityHint("Opens Moments with your saved check-in history.")
             if let latest = store.history.first {
                 Text(latest.date.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
                 Text(latest.note.isEmpty ? "You made space to name how you felt." : latest.note)

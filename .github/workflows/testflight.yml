@@ -1,0 +1,106 @@
+name: TestFlight upload (manual, gated)
+
+# Manual only. This workflow archives a signed Release build and uploads it
+# to App Store Connect / TestFlight. It cannot run until Amartya has:
+#   1. Confirmed the paid Apple Developer Program team. The project and
+#      release/ExportOptions.plist currently name T8K9L82F82 (unconfirmed).
+#   2. Registered bundle ID com.amartyakarmakar.heartsync and created the
+#      App Store Connect app record for it.
+#   3. Created an App Store Connect API key (App Store Connect -> Users and
+#      Access -> Integrations -> App Store Connect API; role App Manager or
+#      Admin) and added these repository secrets (Settings -> Secrets and
+#      variables -> Actions). Never commit the .p8 key to the repo:
+#        ASC_KEY_ID       the key's Key ID
+#        ASC_ISSUER_ID    the Issuer ID shown above the keys list
+#        ASC_PRIVATE_KEY  full contents of the downloaded AuthKey_<id>.p8
+# The first step fails clearly, naming any missing secret, and nothing is
+# archived or uploaded without all three. Upload success still does not
+# mean the build is approved, distributed to testers, or live: processing,
+# export-compliance answers and tester assignment happen in App Store
+# Connect, and the device/VoiceOver pass in RELEASE_CHECKLIST.md remains
+# Amartya's.
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "CFBundleVersion for this upload (must exceed every previous upload for this version)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - name: Require App Store Connect API key secrets
+        run: |
+          missing=""
+          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$ASC_PRIVATE_KEY" ] || missing="$missing ASC_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secret(s):$missing"
+            echo "Add them under Settings -> Secrets and variables -> Actions (see the header of .github/workflows/testflight.yml). Nothing was archived or uploaded."
+            exit 1
+          fi
+          case "${{ inputs.build_number }}" in
+            ''|*[!0-9]*)
+              echo "::error::build_number must be a positive integer."
+              exit 1
+              ;;
+          esac
+      - uses: actions/checkout@v4
+      - name: Verify submission toolchain
+        run: python3 scripts/ci_environment.py verify
+      - name: Install the API key outside the checkout
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc" "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          # altool discovers the key by ID in ~/.appstoreconnect/private_keys.
+          cp "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" "$HOME/.appstoreconnect/private_keys/"
+      - name: Archive signed Release
+        run: |
+          set -o pipefail
+          xcodebuild archive -project HeartSync.xcodeproj -scheme HeartSync \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/HeartSync.xcarchive" \
+            CURRENT_PROJECT_VERSION="${{ inputs.build_number }}" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tee Archive.log
+      - name: Export .ipa with the reviewed export options
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HeartSync.xcarchive" \
+            -exportOptionsPlist release/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tee Export.log
+      - name: Upload to App Store Connect (TestFlight processing)
+        run: |
+          xcrun altool --upload-app --type ios \
+            --file "$RUNNER_TEMP/export/HeartSync.ipa" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - name: Remove the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc" "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testflight-archive-logs
+          path: |
+            Archive.log
+            Export.log
+          if-no-files-found: ignore
