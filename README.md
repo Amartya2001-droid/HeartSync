@@ -110,7 +110,9 @@ Linux cannot build SwiftUI/UIKit or run the iOS XCTest target. Run portable repo
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
 ```
 
-CI runs those checks, selects the explicitly configured stable Xcode 26.3 toolchain, verifies an iPhoneOS 26+ SDK, builds unsigned Release for generic iOS devices, and runs Debug XCTest on an available iOS 26+ iPhone simulator. It fails rather than falling back to an older SDK/runtime. The unsigned Release build log and simulator results are retained as CI artifacts. This does not produce a signed archive or establish App Store upload, device/VoiceOver acceptance, or distribution. Before opening a PR, push its branch and wait for the branch CI tests to pass. For local Xcode verification:
+CI runs those checks, selects the explicitly configured stable Xcode 26.3 toolchain, verifies an iPhoneOS 26+ SDK, builds unsigned Release for generic iOS devices, boots an available iOS 26+ iPhone simulator and runs Debug XCTest exactly once — no test retries; a flaky failure stays visible and is root-caused (see the QA checklist). It fails rather than falling back to an older SDK/runtime. The unsigned Release build log and simulator results are retained as CI artifacts. This does not produce a signed archive or establish App Store upload, device/VoiceOver acceptance, or distribution.
+
+Two further workflows are manual-dispatch only and have not been run: `pages.yml` (publishes `release/site/` privacy/support pages, refuses while `[AMARTYA: ...]` placeholders remain, and does not itself enable GitHub Pages) and `testflight.yml` (signed archive + App Store Connect upload, fails clearly until Amartya adds the `ASC_KEY_ID`/`ASC_ISSUER_ID`/`ASC_PRIVATE_KEY` secrets; export options in `release/ExportOptions.plist`, team unconfirmed). Neither makes the app live. Before opening a PR, push its branch and wait for the branch CI tests to pass. For local Xcode verification:
 
 ```sh
 xcodebuild test -project HeartSync.xcodeproj -scheme HeartSync \

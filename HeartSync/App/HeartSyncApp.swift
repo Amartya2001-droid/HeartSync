@@ -1,4 +1,7 @@
 import SwiftUI
+#if DEBUG
+import UIKit
+#endif
 
 @main
 struct HeartSyncApp: App {
@@ -10,6 +13,10 @@ struct HeartSyncApp: App {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("--ui-testing") {
+            // Deterministic UI tests: sheet/tab transitions complete without
+            // animation timing races on hosted simulators. DEBUG + explicit
+            // UI-testing launch only; Release behaviour is unchanged.
+            UIView.setAnimationsEnabled(false)
             let suite = "HeartSync.UITests"
             storage = UserDefaults(suiteName: suite)!
             if arguments.contains("--reset") { storage.removePersistentDomain(forName: suite) }
@@ -38,6 +45,16 @@ struct HeartSyncApp: App {
            let document = initialStore.prepareBackupFile() {
             do {
                 let directory = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+                // Isolation: remove only this harness's own fictional QA
+                // fixtures from earlier runs so the native picker list does
+                // not grow run over run (a long list pushes the target file
+                // below the fold and makes enumeration timing-dependent).
+                // Real user documents are never touched: the prefix is
+                // reserved for UI-test fixtures and this runs only under
+                // --ui-testing --reset with fictional paired samples.
+                if arguments.contains("--reset") {
+                    try HeartSyncUITestBackupFiles.removePreviousFixtures(in: directory)
+                }
                 _ = try HeartSyncUITestBackupFiles.write(in: directory, token: token, backup: document.data)
             } catch {
                 assertionFailure("Could not prepare isolated fictional backup fixtures: \(error)")
@@ -69,6 +86,15 @@ enum HeartSyncUITestBackupFiles {
         try backup.write(to: valid, options: .withoutOverwriting)
         try Data("{\"invalid\":true}".utf8).write(to: invalid, options: .withoutOverwriting)
         return [valid, invalid]
+    }
+
+    static func removePreviousFixtures(in directory: URL) throws {
+        let contents = try FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil)
+        for url in contents where url.lastPathComponent.hasPrefix("HeartSync-QA-")
+            && url.pathExtension == "json" {
+            try FileManager.default.removeItem(at: url)
+        }
     }
 }
 #endif

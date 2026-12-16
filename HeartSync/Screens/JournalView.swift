@@ -3,6 +3,7 @@ import SwiftUI
 
 struct JournalView: View {
     @EnvironmentObject private var store: HeartSyncStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedFilter: JournalFilter = .all
     @State private var searchText = ""
     @State private var deletionFailed = false
@@ -24,11 +25,14 @@ struct JournalView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                        .accessibilityLabel("Filter moments")
+                        .accessibilityHint("Shows all moments, strong-connection days, or days needing care.")
 
                         HStack {
                             Text(resultSummary)
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(HeartSyncTheme.ink)
+                                .accessibilityLabel(resultSummary)
                             Spacer()
                             if !trimmedSearchText.isEmpty {
                                 Button("Clear search") {
@@ -45,6 +49,7 @@ struct JournalView: View {
                             }
                         }
                         .pickerStyle(.menu)
+                        .accessibilityLabel("Sort moments")
 
                         if hasCustomViewState {
                             Button("Reset view") {
@@ -84,7 +89,7 @@ struct JournalView: View {
                 }
 
                 Section("Week at a glance") {
-                    HStack(spacing: 12) {
+                    summaryLayout {
                         summaryPill(
                             title: "Entries",
                             value: "\(filteredHistory.count)",
@@ -109,6 +114,7 @@ struct JournalView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(emptyStateTitle)
                                 .font(.headline)
+                                .accessibilityAddTraits(.isHeader)
                             Text(emptyStateMessage)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -129,15 +135,17 @@ struct JournalView: View {
                         }
                         .padding(.vertical, 10)
                         .listRowBackground(Color.white.opacity(0.72))
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(emptyStateTitle)
-                        .accessibilityValue(emptyStateMessage)
+                        // .contain, not .combine: combining would hide the
+                        // Clear search / Show all moments button from VoiceOver.
+                        .accessibilityElement(children: .contain)
                     } else {
                         ForEach(filteredHistory) { item in
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
                                     Text(store.dateContextLabel(for: item.date))
                                         .font(.headline)
+                                        .accessibilityAddTraits(.isHeader)
+                                        .accessibilityLabel(momentAccessibilityText(for: item))
                                     Spacer()
                                     Text("\(item.connection)/5 connected")
                                         .font(.subheadline.weight(.semibold))
@@ -180,9 +188,12 @@ struct JournalView: View {
                                     .fill(Color.white.opacity(0.88))
                                     .padding(.vertical, 4)
                             )
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel("Moment")
-                            .accessibilityValue(momentAccessibilityText(for: item))
+                            // .contain, not .combine: combining would hide the
+                            // Share this moment link from VoiceOver. The row's
+                            // texts are read in order; the summary below is
+                            // kept as the row's accessibility value via the
+                            // date heading.
+                            .accessibilityElement(children: .contain)
                         }
                         .onDelete { offsets in
                             let shown = filteredHistory
@@ -212,6 +223,12 @@ struct JournalView: View {
                 Text("Nothing was removed. Check your current draft or review recovery in Profile, then try again.")
             }
         }
+    }
+
+    private var summaryLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 12))
     }
 
     private var filteredHistory: [DailyCheckIn] {
@@ -322,6 +339,7 @@ struct JournalView: View {
                 .font(.headline)
                 .foregroundStyle(tint)
                 .frame(width: 28)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
@@ -332,6 +350,9 @@ struct JournalView: View {
             }
         }
         .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
     }
 
     private var averageEnergyLabel: String {
@@ -359,6 +380,9 @@ struct JournalView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(Color.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
     }
 
     private func momentShareText(for item: DailyCheckIn) -> String {

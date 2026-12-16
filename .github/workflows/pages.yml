@@ -1,0 +1,46 @@
+name: Publish privacy/support pages (manual, gated)
+
+# Manual only. Nothing publishes on push/PR, and adding this workflow does
+# NOT enable GitHub Pages: Amartya must first enable Pages in the repository
+# settings (Settings -> Pages -> Build and deployment -> Source: GitHub
+# Actions) and replace every [AMARTYA: ...] placeholder in release/site/.
+# The guard step below fails the run while any placeholder remains, so a
+# draft with invented/missing identity or contact details cannot go live.
+# Would-be URLs once Pages is enabled and this is run (PENDING, not live):
+#   https://amartya2001-droid.github.io/HeartSync/privacy.html
+#   https://amartya2001-droid.github.io/HeartSync/support.html
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse to publish drafts with unresolved placeholders
+        run: |
+          if grep -rn '\[AMARTYA:' release/site/; then
+            echo "::error::release/site still contains [AMARTYA: ...] placeholders."
+            echo "Fill publisher identity, support email and effective date, get Amartya's approval, then re-run."
+            exit 1
+          fi
+          test -f release/site/privacy.html
+          test -f release/site/support.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: release/site
+      - id: deployment
+        uses: actions/deploy-pages@v4

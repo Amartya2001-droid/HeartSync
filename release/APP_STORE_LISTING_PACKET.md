@@ -22,10 +22,16 @@ Copy source: [APP_STORE_COPY.json](APP_STORE_COPY.json). Screenshots:
   APP_STORE_COPY.json (Lifestyle). Description already states no account,
   no sync, shared-device visibility, unencrypted JSON backups, and
   not-medical-advice. Keep those sentences.
-- Support URL / Privacy policy URL: **unset** — publish `release/site/`
-  (e.g. GitHub Pages from this repo, or any static host Amartya controls),
-  fill the marked fields, then record the real HTTPS URLs in
-  APP_STORE_COPY.json and re-run `python3 scripts/beta_preflight.py`.
+- Support URL / Privacy policy URL: **unset, not live** — `release/site/`
+  is publish-ready except the `[AMARTYA: ...]` identity/email/date fields.
+  The manual, placeholder-gated `.github/workflows/pages.yml` can publish
+  it to GitHub Pages once Amartya enables Pages (Settings → Pages →
+  Source: GitHub Actions), fills/approves the fields and dispatches it.
+  Would-be URLs (**pending, do not submit until they resolve**):
+  `https://amartya2001-droid.github.io/HeartSync/support.html` and
+  `https://amartya2001-droid.github.io/HeartSync/privacy.html`.
+  After publication, open both independently, record the real HTTPS URLs
+  in APP_STORE_COPY.json and re-run `python3 scripts/beta_preflight.py`.
   Do not invent URLs.
 
 ## App Privacy answers (match the shipped binary, verify at submission)
@@ -62,7 +68,11 @@ approves them. Fictional data only.
 1. Confirm Apple Developer Program membership + team; register bundle ID /
    create the App Store Connect app record if not done.
 2. Publish privacy/support pages; fill URLs above; preflight green.
-3. Xcode: archive Release with signing, validate, upload to TestFlight.
+3. Archive/upload: either Xcode (Product → Archive → Distribute App) or the
+   manual `.github/workflows/testflight.yml` after adding the
+   `ASC_KEY_ID` / `ASC_ISSUER_ID` / `ASC_PRIVATE_KEY` repository secrets
+   (see RELEASE_CHECKLIST.md). Export options:
+   `release/ExportOptions.plist` (team `T8K9L82F82`, unconfirmed).
 4. Device + VoiceOver pass on the TestFlight build (RELEASE_CHECKLIST.md).
 5. Complete listing, privacy answers, age rating; submit for review.
 6. Only after a real distribution URL exists, record it in README.

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CheckInView: View {
     @EnvironmentObject private var store: HeartSyncStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showSavedState = false
     @State private var showCoupleCheckIn = false
     @FocusState private var focusedField: Field?
@@ -12,8 +13,10 @@ struct CheckInView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("Daily relationship check-in")
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(HeartSyncTheme.ink)
+                        .accessibilityAddTraits(.isHeader)
 
                     Text("Keep it light. The goal is awareness, not perfection.")
                         .font(.body)
@@ -60,10 +63,14 @@ struct CheckInView: View {
                     .tint(HeartSyncTheme.ink)
                     .disabled(store.recoveryMessage != nil || showSavedState)
                     .accessibilityIdentifier("checkIn.save")
+                    .accessibilityHint(store.recoveryMessage != nil
+                        ? "Unavailable while saved data needs recovery in Profile."
+                        : "Saves your ratings, reflection and intention on this device.")
                     if showSavedState {
                         Button("Continue together") { showCoupleCheckIn = true }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("checkIn.continueTogether")
+                            .accessibilityHint("Pass the device to your partner so they can add their own perspective with consent.")
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -105,6 +112,7 @@ struct CheckInView: View {
     private var savedConfirmationCard: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: "checkmark.seal.fill")
+                .accessibilityHidden(true)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(HeartSyncTheme.sage)
                 .frame(width: 42, height: 42)
@@ -131,6 +139,7 @@ struct CheckInView: View {
             Text("Already checked in today")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(HeartSyncTheme.ink)
+                .accessibilityAddTraits(.isHeader)
 
             Text("You can adjust the sliders or replace the note and intention below. Saving again will update today’s entry.")
                 .font(.subheadline)
@@ -143,7 +152,7 @@ struct CheckInView: View {
             .font(.caption.weight(.semibold))
             .foregroundStyle(HeartSyncTheme.blush)
 
-            HStack(spacing: 10) {
+            pairedLayout {
                 Button("Use saved values") {
                     store.loadTodayCheckInIntoDraft()
                     showSavedState = false
@@ -160,15 +169,15 @@ struct CheckInView: View {
         }
         .padding(20)
         .background(Color.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Today's existing check-in")
-        .accessibilityValue("Energy \(checkIn.energy) out of 5. Connection \(checkIn.connection) out of 5.")
-        .accessibilityHint("Use saved values or start fresh before updating today's entry.")
+        // .contain, not .combine: combining would hide the Use saved values /
+        // Start fresh buttons from VoiceOver.
+        .accessibilityElement(children: .contain)
     }
 
     private var coachingCard: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: "lightbulb.max.fill")
+                .accessibilityHidden(true)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(HeartSyncTheme.coral)
                 .frame(width: 42, height: 42)
@@ -203,6 +212,8 @@ struct CheckInView: View {
             TextField("One sentence about the day, tension, or a bright moment", text: $store.todayNote, axis: .vertical)
                 .focused($focusedField, equals: .note)
                 .accessibilityIdentifier("checkIn.note")
+                .accessibilityLabel("Reflection")
+                .accessibilityHint("Optional. One sentence about the day, tension, or a bright moment. Drafts save automatically.")
                 .textFieldStyle(.plain)
                 .padding(16)
                 .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -223,6 +234,8 @@ struct CheckInView: View {
             TextField("Today’s intention", text: $store.todayIntention, axis: .vertical)
                 .focused($focusedField, equals: .intention)
                 .accessibilityIdentifier("checkIn.intention")
+                .accessibilityLabel("Today’s intention")
+                .accessibilityHint("Optional. One small intention to carry into the evening.")
                 .textFieldStyle(.plain)
                 .padding(16)
                 .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -261,7 +274,7 @@ struct CheckInView: View {
     }
 
     private var draftStatusRow: some View {
-        HStack(spacing: 10) {
+        pairedLayout {
             draftStatusPill(
                 title: "Reflection",
                 isReady: !trimmedNote.isEmpty,
@@ -273,6 +286,14 @@ struct CheckInView: View {
                 detail: trimmedIntention.isEmpty ? "Choose next step" : "Ready"
             )
         }
+    }
+
+    /// Side-by-side at standard sizes, stacked at accessibility text sizes so
+    /// paired controls/pills are not squeezed or truncated.
+    private var pairedLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
     }
 
     private var trimmedNote: String {
@@ -297,7 +318,7 @@ struct CheckInView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 10) {
+            pairedLayout {
                 Button("Add reflection") {
                     if let suggestion = store.notePromptSuggestions.first {
                         store.applyNoteSuggestion(suggestion)
@@ -319,9 +340,9 @@ struct CheckInView: View {
         }
         .padding(16)
         .background(Color.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Quick starting point")
-        .accessibilityValue("Prefill a reflection or intention with one tap, then edit it to sound like you.")
+        // .contain, not .combine: combining would hide the Add reflection /
+        // Add intention buttons from VoiceOver.
+        .accessibilityElement(children: .contain)
     }
 
     private func suggestionRow(
@@ -347,9 +368,11 @@ struct CheckInView: View {
                                 .foregroundStyle(HeartSyncTheme.ink)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 10)
+                                .frame(minHeight: 44)
                                 .background(Color.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityHint("Fills the field with this starting point. You can edit it before saving.")
                     }
                 }
                 .padding(.vertical, 2)
@@ -376,6 +399,9 @@ struct CheckInView: View {
 
             Slider(value: value, in: 1...5, step: 1)
                 .tint(accent)
+                .accessibilityLabel(title)
+                .accessibilityValue("\(Int(value.wrappedValue.rounded())) out of 5")
+                .accessibilityHint(subtitle)
 
             HStack {
                 Text("Needs care")
@@ -392,13 +418,12 @@ struct CheckInView: View {
                 .stroke(HeartSyncTheme.cardBorder, lineWidth: 1)
         )
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(title)
-        .accessibilityValue("\(Int(value.wrappedValue.rounded())) out of 5. \(subtitle)")
     }
 
     private func draftStatusPill(title: String, isReady: Bool, detail: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: isReady ? "checkmark.circle.fill" : "circle.dashed")
+                .accessibilityHidden(true)
                 .foregroundStyle(isReady ? HeartSyncTheme.sage : HeartSyncTheme.coral)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -424,6 +449,7 @@ struct CheckInView: View {
             Button(title, action: action)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(HeartSyncTheme.blush)
+                .frame(minHeight: 44)
         }
     }
 }

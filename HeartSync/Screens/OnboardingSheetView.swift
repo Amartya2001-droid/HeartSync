@@ -114,7 +114,9 @@ struct OnboardingSheetView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(header.title)
                             .accessibilityIdentifier(mode == .welcome ? "onboarding.welcomeTitle" : "onboarding.recoveryTitle")
-                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .accessibilityAddTraits(.isHeader)
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(HeartSyncTheme.ink)
                         Text(header.detail)
                             .font(.body)
@@ -146,6 +148,9 @@ struct OnboardingSheetView: View {
                         dismissSheet(mode)
                     }
                     .foregroundStyle(HeartSyncTheme.blush)
+                    .accessibilityHint(mode == .welcome
+                        ? "Skip onboarding and go to Home. You can replay it later from Profile."
+                        : "Dismiss and stay on Home without loading sample data.")
                 }
             }
             .alert("Load fictional sample data?", isPresented: $showSampleConfirmation) {
@@ -168,6 +173,8 @@ struct OnboardingSheetView: View {
         } label: {
             Text(header.actionTitle)
                 .font(.headline)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
@@ -175,6 +182,7 @@ struct OnboardingSheetView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("onboarding.primary")
+        .accessibilityHint("Opens Check-In so you can record your own perspective first.")
     }
 
     @ViewBuilder
@@ -182,9 +190,10 @@ struct OnboardingSheetView: View {
         ForEach(steps) { step in
             HStack(alignment: .top, spacing: 16) {
                 Image(systemName: step.symbol)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(width: 52, height: 52)
+                    .accessibilityHidden(true)
                     .background(HeartSyncTheme.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -203,6 +212,9 @@ struct OnboardingSheetView: View {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .stroke(HeartSyncTheme.cardBorder, lineWidth: 1)
             )
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(step.title)
+            .accessibilityValue(step.detail)
         }
     }
 
@@ -214,9 +226,10 @@ struct OnboardingSheetView: View {
                 } label: {
                     HStack(alignment: .top, spacing: 16) {
                         Image(systemName: item.symbol)
-                            .font(.system(size: 20, weight: .semibold))
+                            .font(.title3.weight(.semibold))
                             .foregroundStyle(.white)
                             .frame(width: 48, height: 48)
+                            .accessibilityHidden(true)
                             .background(HeartSyncTheme.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                         VStack(alignment: .leading, spacing: 6) {
@@ -240,6 +253,8 @@ struct OnboardingSheetView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("onboarding.recovery.\(item.id)")
+                .accessibilityLabel(item.title)
+                .accessibilityHint(item.detail)
                 .disabled(item.id == "sample" && store.recoveryMessage != nil)
             }
         }

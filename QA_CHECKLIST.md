@@ -14,6 +14,71 @@ Run the shared `HeartSync` scheme with `xcodebuild test` (the README has the com
 
 CI artifacts: `ios-test-results` contains the xcresult bundle and exported attachment manifest; `simulator-review-screenshots` contains PNG captures. A passing test is evidence for its assertions, not blanket accessibility or release approval.
 
+## Test reliability (no retries)
+
+CI runs the full XCTest suite exactly once: `-retry-tests-on-failure` /
+`-test-iterations` were removed after PR #26 added them to mask native
+Files-picker flakes. A portable test (`scripts/test_release_prep.py`) fails
+if retry flags return. Root causes found in the 2026-12-14 main failure and
+the picker helpers, and the fixes applied:
+
+- **Picker never appeared** (`testNativeBackupFileSaveReopenReviewAndExplicitRestore`,
+  45 s wait expired): profile controls were tapped while the form was still
+  decelerating after scroll drags, so taps could miss; the exporter also
+  toggled `isPresented` in the same state update as its document. Fixes:
+  taps wait for a stable element frame, drags wait for scroll settle, and
+  the exporter presents on the next run loop after the document commits.
+- **Cancellation gestures did not dismiss**: the iOS 26 picker is
+  full-screen, so swipe-down from the navigation bar does not dismiss it,
+  and the Cancel element's accessibility hit point is invalid (-1, -1) on
+  hosted simulators. Fix: coordinate-tap the observed Cancel frame first
+  (normalized through the reported, sometimes half-size, window), swipe only
+  as a fallback, and observe actual dismissal after each gesture.
+- **Geometry settle assertion**: requiring window/application frame ratios
+  to match failed runs where iOS 26 retained a half-size snapshot window
+  after the remote Files view dismissed, even though the app had returned
+  correctly. Replaced with a functional settle (Profile frontmost, picker
+  gone, tab bar present).
+- **One-shot picker navigation**: local-folder navigation and the exporter
+  Save action were checked in single snapshots while File Provider
+  enumeration was still running. Both now wait for an actual hittable target.
+- **Fixture accumulation**: fictional `HeartSync-QA-*.json` fixtures from
+  earlier runs accumulated in Documents, lengthening the picker list. The
+  DEBUG UI-testing harness now removes only its own QA fixtures on
+  `--reset` (unit-tested to never touch real backups), and disables
+  animations under `--ui-testing` so sheet/tab transitions are deterministic.
+- **Cold simulator**: CI now boots the selected simulator and waits for
+  `bootstatus` before running tests, like the captures workflow already did.
+
+Residual risk, honestly: the native Files picker is a remote system process;
+its presentation/enumeration timing on hosted simulators is outside the app's
+control. The waits above are generous and observation-based, but a hosted
+runner stall can still fail a picker test. That failure must stay visible
+and be diagnosed from the xcresult/logs — not retried away or skipped.
+
+## Accessibility code-level pass (device pass still pending)
+
+- VoiceOver: combined cards that contained buttons/links (existing check-in,
+  starter prompts, Moments rows, empty state) used `.combine`, hiding those
+  controls; they now use `.contain`. Sliders/steppers/fields carry explicit
+  labels, values and hints; consent explains that saving stays off until it
+  is turned on, and the disabled Save button says why. Profile status,
+  backup and verification messages are announced. Decorative icons are
+  hidden; headings carry the header trait.
+- Dynamic Type: fixed point sizes (onboarding/check-in titles, metric
+  value, icons) now use scalable text styles; paired buttons/pills stack at
+  accessibility sizes; onboarding reachability at the largest accessibility
+  size is covered by a UI test alongside the existing Home coverage.
+- Contrast: blush/coral/sage darkened so text on canvas/white and white
+  text on the primary gradient each measure at least 4.5:1 (previously
+  roughly 2.0-3.4:1).
+- Reduce Motion: the app defines no custom animations; system sheet/tab
+  transitions follow the system Reduce Motion setting.
+- Not done here: the app forces light appearance
+  (`preferredColorScheme(.light)`); a dark-appearance design pass is a
+  product decision for Amartya. **The physical-device VoiceOver pass below
+  remains Amartya's and is not claimed by any of the above.**
+
 ## Physical iPhone acceptance notes
 
 Record app build, iOS version, device model, locale and text size without
