@@ -22,6 +22,11 @@ class ReleasePrepTests(unittest.TestCase):
         for flag in ('-retry-tests-on-failure', '-test-iterations'):
             self.assertNotIn(flag, ci, 'Flaky tests must be root-caused, not retried')
         self.assertIn('bootstatus', ci, 'CI must wait for the simulator to finish booting')
+        self.assertIn('branches: [main]', ci,
+                      'Push trigger must be main-only so PR branches do not run twice')
+        captures = workflow('release-captures.yml')
+        self.assertIn('branches: [main]', captures,
+                      'Captures push trigger must be main-only for the same reason')
 
     def test_pages_workflow_is_manual_and_placeholder_gated(self):
         pages = workflow('pages.yml')

@@ -1,6 +1,10 @@
 name: CI
 on:
+  # Push only on main: PR branches already run via pull_request, and running
+  # both doubled every check and produced split pass/fail results on the
+  # identical head from the flaky native picker tests.
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
