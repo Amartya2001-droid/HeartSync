@@ -45,8 +45,9 @@ the picker helpers, and the fixes applied:
 - **Fixture accumulation**: fictional `HeartSync-QA-*.json` fixtures from
   earlier runs accumulated in Documents, lengthening the picker list. The
   DEBUG UI-testing harness now removes only its own QA fixtures on
-  `--reset` (unit-tested to never touch real backups), and disables
-  animations under `--ui-testing` so sheet/tab transitions are deterministic.
+  `--reset` (unit-tested to never touch real backups). Disabling UIView
+  animations under `--ui-testing` was tried and reverted: picker
+  presentation/dismissal got worse, with stale remote AX elements.
 - **Ghost Cancel in the exporter** (found when removing retries exposed it
   on 2026-12-16: same head passed the PR run, failed the push run): the
   exporter can open in the destination folder with the filename keyboard up,
