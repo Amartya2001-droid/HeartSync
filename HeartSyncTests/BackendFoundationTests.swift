@@ -36,10 +36,10 @@ final class BackendFoundationTests: XCTestCase {
         let newer = SyncRecord(id: id, table: "check_ins", payload: Data("new".utf8),
                                updatedAt: Date(timeIntervalSince1970: 200), deviceID: "a")
         XCTAssertEqual(ConflictResolver.winner(local: older, remote: newer), newer)
-        let tieA = SyncRecord(id: id, table: "check_ins", payload: Data("a".utf8),
-                              updatedAt: Date(timeIntervalSince1970: 200), deviceID: "a")
-        XCTAssertEqual(ConflictResolver.winner(local: tieA, remote: newer), tieA)
-        XCTAssertEqual(ConflictResolver.winner(local: newer, remote: tieA), tieA)
+        let tieB = SyncRecord(id: id, table: "check_ins", payload: Data("b".utf8),
+                              updatedAt: Date(timeIntervalSince1970: 200), deviceID: "b")
+        XCTAssertEqual(ConflictResolver.winner(local: newer, remote: tieB), tieB)
+        XCTAssertEqual(ConflictResolver.winner(local: tieB, remote: newer), tieB)
     }
 
     func testOutboxReplacesOlderQueuedRecord() {
