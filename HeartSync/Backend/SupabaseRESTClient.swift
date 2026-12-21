@@ -31,7 +31,7 @@ struct SupabaseRESTClient {
             throw BackendError.transport("Unexpected response from server.")
         }
         guard (200..<300).contains(http.statusCode) else {
-            let message = (try? JSONDecoder().decode(ServerErrorBody.self, from: data))?.message
+            let message = (try? JSONDecoder().decode(ServerErrorBody.self, from: data))?.displayMessage
                 ?? "Request failed (\(http.statusCode))."
             throw BackendError.fromServerMessage(message)
         }
