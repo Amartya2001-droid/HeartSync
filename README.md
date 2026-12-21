@@ -47,7 +47,7 @@ Unit tests write/read real temporary files, restore both perspectives, reject ov
 
 ## Privacy manifest
 
-The app target includes `PrivacyInfo.xcprivacy`, declaring app-owned UserDefaults access (`CA92.1`), no tracking domains and no developer data collection for the current local implementation. See the [API inventory and limits](release/PRIVACY_API_AUDIT.md). CI checks the copied manifest in the unsigned Release product; XCTest reads the simulator app's bundled file. This is technical packaging evidence, not approval of App Store privacy answers or a published privacy policy. User-directed JSON/clipboard/share exports can leave the device. Amartya's final privacy declarations, genuine policy/support destinations and signed-archive validation remain pending.
+The app target includes `PrivacyInfo.xcprivacy`, declaring app-owned UserDefaults access (`CA92.1`), no tracking domains, and account data types (name, email, user ID, user content) declared for the optional sign-in/pairing feature — collected only if the user creates an account and pairs; the backend is not yet configured, so the current build collects nothing. See the [API inventory and limits](release/PRIVACY_API_AUDIT.md). CI checks the copied manifest in the unsigned Release product; XCTest reads the simulator app's bundled file. This is technical packaging evidence, not approval of App Store privacy answers or a published privacy policy. User-directed JSON/clipboard/share exports can leave the device. Amartya's final privacy declarations, genuine policy/support destinations and signed-archive validation remain pending.
 
 ## HeartSync Premium (StoreKit 2)
 

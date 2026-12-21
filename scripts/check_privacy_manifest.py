@@ -11,9 +11,27 @@ def read_manifest(path):
         value = plistlib.load(file)
     if not isinstance(value, dict) or value.get('NSPrivacyTracking') is not False:
         raise ValueError('Current app must declare no tracking')
-    for key in ['NSPrivacyTrackingDomains', 'NSPrivacyCollectedDataTypes']:
-        if value.get(key) != []:
-            raise ValueError(f'Re-audit source behavior before changing {key}')
+    if value.get('NSPrivacyTrackingDomains') != []:
+        raise ValueError('Re-audit source behavior before changing NSPrivacyTrackingDomains')
+    # Sprint 1 account/pairing code ships in the build, so account data types
+    # are declared even though collection only happens if the user signs in
+    # and pairs (backend not yet configured). AI consent defaults off.
+    def collected(data_type):
+        return {
+            'NSPrivacyCollectedDataType': data_type,
+            'NSPrivacyCollectedDataTypeLinked': True,
+            'NSPrivacyCollectedDataTypeTracking': False,
+            'NSPrivacyCollectedDataTypePurposes': [
+                'NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+        }
+    expected_collected = [collected(t) for t in [
+        'NSPrivacyCollectedDataTypeName',
+        'NSPrivacyCollectedDataTypeEmailAddress',
+        'NSPrivacyCollectedDataTypeUserID',
+        'NSPrivacyCollectedDataTypeOtherUserContent',
+    ]]
+    if value.get('NSPrivacyCollectedDataTypes') != expected_collected:
+        raise ValueError('Collected data types differ from reviewed account inventory')
     if value.get('NSPrivacyAccessedAPITypes') != [{
         'NSPrivacyAccessedAPIType': 'NSPrivacyAccessedAPICategoryUserDefaults',
         'NSPrivacyAccessedAPITypeReasons': ['CA92.1'],

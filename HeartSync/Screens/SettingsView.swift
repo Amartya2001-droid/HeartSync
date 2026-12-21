@@ -71,6 +71,18 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Account & pairing") {
+                    NavigationLink {
+                        PairingView()
+                    } label: {
+                        Label("Pair with your partner", systemImage: "person.2.circle")
+                    }
+                    .accessibilityIdentifier("settings.pairing")
+                    Text("Optional. Without an account, HeartSync stays on this device.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 #if DEBUG
                 Section("Demo presets") {
                     ForEach(HeartSyncStore.demoPresets) { preset in
