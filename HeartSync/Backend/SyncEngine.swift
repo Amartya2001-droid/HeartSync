@@ -84,7 +84,7 @@ final class SyncEngine: ObservableObject {
         self.pendingCount = outbox.records.count
     }
 
-    static func stableDeviceID(defaults: UserDefaults = .standard) -> String {
+    nonisolated static func stableDeviceID(defaults: UserDefaults = .standard) -> String {
         let key = "heartsync.deviceID"
         if let existing = defaults.string(forKey: key) { return existing }
         let created = UUID().uuidString
