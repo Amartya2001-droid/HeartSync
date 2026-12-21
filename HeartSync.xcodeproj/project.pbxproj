@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F20000000000000000000011 /* BackendFoundationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000011 /* BackendFoundationTests.swift */; };
 		F20000000000000000000001 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* SupabaseConfig.swift */; };
 		F20000000000000000000002 /* BackendModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* BackendModels.swift */; };
 		F20000000000000000000003 /* PairingCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000003 /* PairingCode.swift */; };
@@ -68,6 +69,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F10000000000000000000011 /* BackendFoundationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendFoundationTests.swift; sourceTree = "<group>"; };
 		F10000000000000000000001 /* SupabaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseConfig.swift; sourceTree = "<group>"; };
 		F10000000000000000000002 /* BackendModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendModels.swift; sourceTree = "<group>"; };
 		F10000000000000000000003 /* PairingCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingCode.swift; sourceTree = "<group>"; };
@@ -191,6 +193,7 @@
 				AEC100032D10000100AA0001 /* HeartSyncStoreTests.swift */,
 				E5A100000000000000000009 /* PremiumEntitlementTests.swift */,
 				E5B100000000000000000004 /* EncryptedBackupTests.swift */,
+				F10000000000000000000011 /* BackendFoundationTests.swift */,
 			);
 			path = HeartSyncTests;
 			sourceTree = "<group>";
@@ -458,6 +461,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AEC100042D10000100AA0001 /* HeartSyncStoreTests.swift in Sources */,
+				F20000000000000000000011 /* BackendFoundationTests.swift in Sources */,
 				E5A100000000000000000008 /* PremiumEntitlementTests.swift in Sources */,
 				E5B100000000000000000003 /* EncryptedBackupTests.swift in Sources */,
 			);
