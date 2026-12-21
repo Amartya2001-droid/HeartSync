@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F20000000000000000000012 /* PremiumPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000012 /* PremiumPlan.swift */; };
 		F20000000000000000000011 /* BackendFoundationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000011 /* BackendFoundationTests.swift */; };
 		F20000000000000000000001 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* SupabaseConfig.swift */; };
 		F20000000000000000000002 /* BackendModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* BackendModels.swift */; };
@@ -69,6 +70,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F10000000000000000000012 /* PremiumPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumPlan.swift; sourceTree = "<group>"; };
 		F10000000000000000000011 /* BackendFoundationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendFoundationTests.swift; sourceTree = "<group>"; };
 		F10000000000000000000001 /* SupabaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseConfig.swift; sourceTree = "<group>"; };
 		F10000000000000000000002 /* BackendModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendModels.swift; sourceTree = "<group>"; };
@@ -288,6 +290,7 @@
 				F10000000000000000000007 /* SyncEngine.swift */,
 				F10000000000000000000008 /* LocalDataMigration.swift */,
 				F10000000000000000000009 /* AccountViewModel.swift */,
+				F10000000000000000000012 /* PremiumPlan.swift */,
 			);
 			path = Backend;
 			sourceTree = "<group>";
@@ -438,6 +441,7 @@
 				AEB300052D00000100AA0001 /* MetricCard.swift in Sources */,
 				AEB3000D2D00000100AA0001 /* SettingsView.swift in Sources */,
 				AEB300012D00000100AA0001 /* HeartSyncStore.swift in Sources */,
+				F20000000000000000000012 /* PremiumPlan.swift in Sources */,
 				F20000000000000000000001 /* SupabaseConfig.swift in Sources */,
 				F20000000000000000000002 /* BackendModels.swift in Sources */,
 				F20000000000000000000003 /* PairingCode.swift in Sources */,
