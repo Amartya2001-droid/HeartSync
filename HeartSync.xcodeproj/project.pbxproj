@@ -7,6 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F20000000000000000000001 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* SupabaseConfig.swift */; };
+		F20000000000000000000002 /* BackendModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* BackendModels.swift */; };
+		F20000000000000000000003 /* PairingCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000003 /* PairingCode.swift */; };
+		F20000000000000000000004 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* AuthService.swift */; };
+		F20000000000000000000005 /* SupabaseRESTClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000005 /* SupabaseRESTClient.swift */; };
+		F20000000000000000000006 /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* AppleSignIn.swift */; };
+		F20000000000000000000007 /* SyncEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000007 /* SyncEngine.swift */; };
+		F20000000000000000000008 /* LocalDataMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000008 /* LocalDataMigration.swift */; };
+		F20000000000000000000009 /* AccountViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000009 /* AccountViewModel.swift */; };
+		F20000000000000000000010 /* PairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000010 /* PairingView.swift */; };
 		AEA6048D2C25B4D800CB3983 /* HeartSyncApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEA6048C2C25B4D800CB3983 /* HeartSyncApp.swift */; };
 		AEA6048F2C25B4D800CB3983 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEA6048E2C25B4D800CB3983 /* ContentView.swift */; };
 		AEA604912C25B4D900CB3983 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AEA604902C25B4D900CB3983 /* Assets.xcassets */; };
@@ -58,6 +68,16 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F10000000000000000000001 /* SupabaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseConfig.swift; sourceTree = "<group>"; };
+		F10000000000000000000002 /* BackendModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendModels.swift; sourceTree = "<group>"; };
+		F10000000000000000000003 /* PairingCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingCode.swift; sourceTree = "<group>"; };
+		F10000000000000000000004 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
+		F10000000000000000000005 /* SupabaseRESTClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseRESTClient.swift; sourceTree = "<group>"; };
+		F10000000000000000000006 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignIn.swift; sourceTree = "<group>"; };
+		F10000000000000000000007 /* SyncEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncEngine.swift; sourceTree = "<group>"; };
+		F10000000000000000000008 /* LocalDataMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalDataMigration.swift; sourceTree = "<group>"; };
+		F10000000000000000000009 /* AccountViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountViewModel.swift; sourceTree = "<group>"; };
+		F10000000000000000000010 /* PairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingView.swift; sourceTree = "<group>"; };
 		AEA604892C25B4D800CB3983 /* HeartSync.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HeartSync.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AEA6048C2C25B4D800CB3983 /* HeartSyncApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartSyncApp.swift; sourceTree = "<group>"; };
 		AEA6048E2C25B4D800CB3983 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -150,6 +170,7 @@
 				54FE5E34995DE10F87DF7B85 /* Components */,
 				BF657CFE8769AAE6C0570C29 /* Models */,
 				D85A16CD0D3716433CE2F5EA /* SampleData */,
+				F30000000000000000000001 /* Backend */,
 				AEA604902C25B4D900CB3983 /* Assets.xcassets */,
 				AEA604922C25B4D900CB3983 /* Preview Content */,
 			);
@@ -194,6 +215,7 @@
 				AEB3000C2D00000100AA0001 /* SettingsView.swift */,
 				B322E61A8F73B213EC7FE2E5 /* OnboardingSheetView.swift */,
 				E5A100000000000000000006 /* PremiumView.swift */,
+				F10000000000000000000010 /* PairingView.swift */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -249,6 +271,22 @@
 				21FDC2E42A2A956695AAC97B /* HeartSyncFlowUITests.swift */,
 			);
 			path = HeartSyncUITests;
+			sourceTree = "<group>";
+		};
+		F30000000000000000000001 /* Backend */ = {
+			isa = PBXGroup;
+			children = (
+				F10000000000000000000001 /* SupabaseConfig.swift */,
+				F10000000000000000000002 /* BackendModels.swift */,
+				F10000000000000000000003 /* PairingCode.swift */,
+				F10000000000000000000004 /* AuthService.swift */,
+				F10000000000000000000005 /* SupabaseRESTClient.swift */,
+				F10000000000000000000006 /* AppleSignIn.swift */,
+				F10000000000000000000007 /* SyncEngine.swift */,
+				F10000000000000000000008 /* LocalDataMigration.swift */,
+				F10000000000000000000009 /* AccountViewModel.swift */,
+			);
+			path = Backend;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -397,6 +435,16 @@
 				AEB300052D00000100AA0001 /* MetricCard.swift in Sources */,
 				AEB3000D2D00000100AA0001 /* SettingsView.swift in Sources */,
 				AEB300012D00000100AA0001 /* HeartSyncStore.swift in Sources */,
+				F20000000000000000000001 /* SupabaseConfig.swift in Sources */,
+				F20000000000000000000002 /* BackendModels.swift in Sources */,
+				F20000000000000000000003 /* PairingCode.swift in Sources */,
+				F20000000000000000000004 /* AuthService.swift in Sources */,
+				F20000000000000000000005 /* SupabaseRESTClient.swift in Sources */,
+				F20000000000000000000006 /* AppleSignIn.swift in Sources */,
+				F20000000000000000000007 /* SyncEngine.swift in Sources */,
+				F20000000000000000000008 /* LocalDataMigration.swift in Sources */,
+				F20000000000000000000009 /* AccountViewModel.swift in Sources */,
+				F20000000000000000000010 /* PairingView.swift in Sources */,
 				AEB300032D00000100AA0001 /* HeartSyncTheme.swift in Sources */,
 				E5A100000000000000000001 /* PremiumEntitlement.swift in Sources */,
 				E5A100000000000000000003 /* StoreManager.swift in Sources */,

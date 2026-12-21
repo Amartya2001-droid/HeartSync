@@ -40,6 +40,18 @@ struct SettingsView: View {
                     }
                 }
 
+                Section("Account & pairing") {
+                    NavigationLink {
+                        PairingView()
+                    } label: {
+                        Label("Pair with your partner", systemImage: "person.2.circle")
+                    }
+                    .accessibilityIdentifier("settings.pairing")
+                    Text("Optional. Without an account, HeartSync stays on this device.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("Partner profile") {
                     TextField("Partner name", text: $partnerName)
                         .focused($profileField, equals: .name)
