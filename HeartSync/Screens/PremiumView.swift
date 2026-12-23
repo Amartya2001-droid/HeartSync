@@ -39,7 +39,11 @@ struct PremiumView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if storeManager.isPremium {
+            if storeManager.isCheckingEntitlements && !storeManager.isPremium {
+                Section("Checking Premium") {
+                    ProgressView("Verifying your App Store purchase…")
+                }
+            } else if storeManager.isPremium {
                 Section("Extended trends") {
                     extendedTrendsContent
                 }
@@ -79,10 +83,10 @@ struct PremiumView: View {
         .background(HeartSyncTheme.background.ignoresSafeArea())
         .navigationTitle("Premium")
         .task {
+            await storeManager.refreshEntitlements()
             if storeManager.product == nil {
                 await storeManager.loadProduct()
             }
-            await storeManager.refreshEntitlements()
         }
     }
 
@@ -125,7 +129,7 @@ struct PremiumView: View {
                 } label: {
                     Label("Unlock Premium — \(product.displayPrice)", systemImage: "lock.open.fill")
                 }
-                .disabled(storeManager.isWorking)
+                .disabled(storeManager.isWorking || storeManager.isCheckingEntitlements)
                 .accessibilityIdentifier("premium.buy")
             }
         }

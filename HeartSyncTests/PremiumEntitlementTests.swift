@@ -21,6 +21,17 @@ final class PremiumEntitlementTests: XCTestCase {
         )
     }
 
+    func testLegacyUnsignedCacheCannotUnlockPremiumAtLaunch() {
+        let suite = "HeartSync-entitlement-test-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "heartsync.premium.entitlementCache.v1")
+        let manager = StoreManager(defaults: defaults, autostart: false)
+        XCTAssertFalse(manager.isPremium)
+        XCTAssertTrue(manager.isCheckingEntitlements)
+        XCTAssertNil(defaults.object(forKey: "heartsync.premium.entitlementCache.v1"))
+    }
+
     func testVerifiedPremiumTransactionGrants() {
         XCTAssertTrue(PremiumEntitlement.grantsEntitlement(facts(), productID: productID, now: now))
         XCTAssertEqual(
