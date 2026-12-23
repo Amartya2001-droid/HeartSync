@@ -118,7 +118,7 @@ final class PremiumEntitlementTests: XCTestCase {
         XCTAssertFalse(relaunched.isPremium)
         await relaunched.refreshEntitlements()
         XCTAssertTrue(relaunched.isPremium)
-        try session.refundTransaction(identifier: Int(transaction.id))
+        try session.refundTransaction(identifier: UInt(transaction.id))
         for _ in 0..<20 {
             await relaunched.refreshEntitlements()
             if !relaunched.isPremium { break }
