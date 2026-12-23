@@ -213,6 +213,10 @@ struct SettingsView: View {
                     .accessibilityLabel("Data safety")
                     .accessibilityValue("\(store.exportStatus.title). \(store.exportStatus.detail). \(store.lastBackupExportLabel)")
 
+                    Text("Use an encrypted backup for private check-ins. Unencrypted exports include both perspectives and can be read by anyone with the file or clipboard contents.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+
                     Button {
                         guard let document = store.prepareBackupFile() else {
                             backupFileMessage = "A backup file could not be prepared. Resolve recovery warnings or invalid draft values, and keep the JSON snapshot within the 5 MB limit."
@@ -376,7 +380,7 @@ struct SettingsView: View {
                 }
 
                 Section("Your data") {
-                    Text("HeartSync stores the profile, draft, and moments only on this device. There is no account and no remote sync, so export a backup before deleting the app.")
+                    Text("HeartSync stores the profile, draft, and moments only on this device. There is no account and no remote sync. Anyone with access to the unlocked shared app can read both perspectives; it is not a private space for either partner. Export an encrypted backup before deleting the app.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
 

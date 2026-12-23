@@ -7,7 +7,7 @@ import StoreKit
 /// - Only a `.verified` transaction for the Premium product grants Premium.
 ///   Unverified transactions never unlock anything and are left unfinished so
 ///   StoreKit can redeliver them for verification.
-/// - The persisted flag is a launch-time cache only. The source of truth is
+/// - No persisted Boolean grants access. The source of truth is
 ///   `Transaction.currentEntitlements`, re-checked at launch and on foreground,
 ///   plus the `Transaction.updates` listener started at launch (which also
 ///   covers Ask to Buy approvals, refunds/revocations and purchases made on
@@ -31,13 +31,13 @@ final class StoreManager: ObservableObject {
 
     @Published private(set) var product: Product?
     @Published private(set) var productLoadState: ProductLoadState = .idle
-    /// Cached at launch for a flicker-free first frame, then corrected by
-    /// verified entitlements. Never set from an unverified transaction.
-    @Published private(set) var isPremium: Bool
+    /// Starts locked until StoreKit verifies entitlement.
+    @Published private(set) var isPremium = false
+    @Published private(set) var isCheckingEntitlements = true
+    private var entitlementGeneration = 0
     @Published private(set) var isWorking = false
     @Published private(set) var statusMessage: String?
 
-    private let defaults: UserDefaults
     private var updatesTask: Task<Void, Never>?
 
     private enum StorageKeys {
@@ -48,8 +48,8 @@ final class StoreManager: ObservableObject {
     ///   product/entitlement load. Previews and UI tests pass `false` so they
     ///   never talk to the App Store; the real app always autostarts at launch.
     init(defaults: UserDefaults = .standard, autostart: Bool = true) {
-        self.defaults = defaults
-        isPremium = defaults.bool(forKey: StorageKeys.entitlementCache)
+        // Retire the old unsigned launch cache rather than trusting it.
+        defaults.removeObject(forKey: StorageKeys.entitlementCache)
         if autostart {
             start()
         }
@@ -64,8 +64,8 @@ final class StoreManager: ObservableObject {
             }
         }
         Task {
-            await loadProduct()
             await refreshEntitlements()
+            await loadProduct()
         }
     }
 
@@ -95,10 +95,13 @@ final class StoreManager: ObservableObject {
 
     // MARK: - Entitlements
 
-    /// Re-derive entitlement from verified current transactions and refresh the
-    /// cache. Called at launch, when the app returns to the foreground, after
+    /// Re-derive entitlement from verified current transactions.
+    /// Called at launch, when the app returns to the foreground, after
     /// a restore, and whenever the paywall appears.
     func refreshEntitlements() async {
+        entitlementGeneration += 1
+        let generation = entitlementGeneration
+        isCheckingEntitlements = true
         var facts: [PremiumTransactionFacts] = []
         for await result in Transaction.currentEntitlements {
             switch result {
@@ -109,6 +112,8 @@ final class StoreManager: ObservableObject {
                 facts.append(Self.facts(for: transaction, isVerified: false))
             }
         }
+        // Ignore a stale scan if a newer verification/update has completed.
+        guard generation == entitlementGeneration else { return }
         setPremium(
             PremiumEntitlement.isEntitled(
                 transactions: facts,
@@ -121,7 +126,7 @@ final class StoreManager: ObservableObject {
     // MARK: - Purchase and restore
 
     func purchase() async {
-        guard !isWorking else { return }
+        guard !isWorking, !isCheckingEntitlements, !isPremium else { return }
         guard let product else {
             statusMessage = "Premium isn't loaded yet, so there is nothing to buy. Try loading it again."
             return
@@ -203,8 +208,9 @@ final class StoreManager: ObservableObject {
     }
 
     private func setPremium(_ entitled: Bool) {
+        entitlementGeneration += 1
         isPremium = entitled
-        defaults.set(entitled, forKey: StorageKeys.entitlementCache)
+        isCheckingEntitlements = false
     }
 
     private static func facts(for transaction: Transaction, isVerified: Bool) -> PremiumTransactionFacts {
