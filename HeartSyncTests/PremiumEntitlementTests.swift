@@ -112,8 +112,14 @@ final class PremiumEntitlementTests: XCTestCase {
         XCTAssertEqual(manager.product?.id, productID)
         // The test environment creates a synthetic transaction outside the app.
         let transaction = try await session.buyProduct(identifier: productID, options: [])
-        await manager.refreshEntitlements()
-        XCTAssertTrue(manager.isPremium)
+        // StoreKit can publish currentEntitlements asynchronously after the
+        // synthetic purchase returns. Assert it becomes verified within 5s.
+        for _ in 0..<20 {
+            await manager.refreshEntitlements()
+            if manager.isPremium { break }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        XCTAssertTrue(manager.isPremium, "Synthetic verified entitlement did not arrive within five seconds")
         let relaunched = StoreManager(autostart: false)
         XCTAssertFalse(relaunched.isPremium)
         await relaunched.refreshEntitlements()
