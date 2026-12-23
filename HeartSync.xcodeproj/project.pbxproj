@@ -38,6 +38,7 @@
 		E5A100000000000000000008 /* PremiumEntitlementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A100000000000000000009 /* PremiumEntitlementTests.swift */; };
 		E5B100000000000000000001 /* EncryptedBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B100000000000000000002 /* EncryptedBackup.swift */; };
 		E5B100000000000000000003 /* EncryptedBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B100000000000000000004 /* EncryptedBackupTests.swift */; };
+		E5A10000000000000000000A /* HeartSync.storekit in Test Resources */ = {isa = PBXBuildFile; fileRef = E5A100000000000000000007 /* HeartSync.storekit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -361,6 +362,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E5A10000000000000000000A /* HeartSync.storekit in Test Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
