@@ -1,4 +1,6 @@
 import XCTest
+import StoreKitTest
+import StoreKit
 @testable import HeartSync
 
 /// Pure entitlement/trends logic: no StoreKit daemon, no network.
@@ -92,6 +94,37 @@ final class PremiumEntitlementTests: XCTestCase {
             transactions: [facts(revoked: true), facts()],
             productID: productID, now: now
         ))
+    }
+
+    // Uses only Xcode's local StoreKit testing environment. No Apple Account,
+    // payment or App Store Connect product is involved.
+    func testLocalStoreKitUnlockAndRefund() async throws {
+        let configuration = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "HeartSync", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: configuration)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+        defer { session.clearTransactions() }
+        let manager = StoreManager(autostart: false)
+        await manager.refreshEntitlements()
+        XCTAssertFalse(manager.isPremium)
+        await manager.loadProduct()
+        XCTAssertEqual(manager.product?.id, productID)
+        // The test environment creates a synthetic transaction outside the app.
+        let transaction = try await session.buyProduct(identifier: productID, options: [])
+        await manager.refreshEntitlements()
+        XCTAssertTrue(manager.isPremium)
+        let relaunched = StoreManager(autostart: false)
+        XCTAssertFalse(relaunched.isPremium)
+        await relaunched.refreshEntitlements()
+        XCTAssertTrue(relaunched.isPremium)
+        try session.refundTransaction(identifier: Int(transaction.id))
+        for _ in 0..<20 {
+            await relaunched.refreshEntitlements()
+            if !relaunched.isPremium { break }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        XCTAssertFalse(relaunched.isPremium)
     }
 
     // MARK: - Extended trends
